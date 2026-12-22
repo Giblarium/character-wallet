@@ -340,6 +340,10 @@ function updateWeightTotals(name){
   if(tf) tf.innerHTML=weightTotalRow(state[name]);
 }
 function strengthScore(){
+  if(window.SheetApp && typeof window.SheetApp.getAbilityScore==="function"){
+    const effective=window.SheetApp.getAbilityScore("str");
+    if(typeof effective==="number" && isFinite(effective)) return effective;
+  }
   const level=currentLevelData();
   const a=((level&&level.abilities)||[]).find(x=>x.key==="str");
   return a?a.score:10;
@@ -683,6 +687,7 @@ window.switchTab=switchTab;
 
 window.WalletApp={
   getState:()=>state,
+  refreshWeight:renderWeight,
   setState:(s)=>{
     if(P.features.legacyWallet){
       try{

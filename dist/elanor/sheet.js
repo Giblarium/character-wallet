@@ -323,6 +323,49 @@ function bloodHandleAction(act, b) {
   return false;
 }
 
+/* --- features/gauntlets.js --- */
+/* Фича профиля «Эланор»: перчатки силы Огра.
+   Пока надеты, Сила равна 19, если она уже не выше. */
+
+const GAUNTLETS_STR = 19;
+
+function gauntletsActive() {
+  return !!(W && W.gauntlets);
+}
+
+function gauntletsScore(key, base) {
+  if (!gauntletsActive() || key !== "str") return base;
+  return Math.max(base, GAUNTLETS_STR);
+}
+
+function gauntletsToggleHTML() {
+  const on = gauntletsActive();
+  const base = byKey.str ? byKey.str.score : 10;
+  const effective = scoreOf("str");
+  return '<div class="card">' +
+    '<div class="reshead"><b>Перчатки силы Огра</b><span class="tag ' + (on ? "ready" : "cooling") + '">' +
+      (on ? "надеты" : "сняты") + "</span></div>" +
+    '<div class="hint">Пока перчатки надеты, Сила равна 19, если она уже не выше. Требуют настройки.</div>' +
+    '<div class="btnrow"><button class="btn small' + (on ? " primary" : "") +
+      '" data-act="gauntlets">' + (on ? "Снять перчатки" : "Надеть перчатки") + "</button></div>" +
+    (on && base < GAUNTLETS_STR
+      ? '<div class="hint" style="color:var(--gold)">Сила: ' + base + " → " + effective + "</div>"
+      : "") +
+  "</div>";
+}
+
+function gauntletsHandleAction(act, b) {
+  if (act !== "gauntlets") return false;
+  W.gauntlets = !W.gauntlets;
+  save();
+  renderAll();
+  if (window.WalletApp && typeof window.WalletApp.refreshWeight === "function") {
+    window.WalletApp.refreshWeight();
+  }
+  toastSafe(W.gauntlets ? "Перчатки силы Огра надеты: Сила 19" : "Перчатки силы Огра сняты");
+  return true;
+}
+
 
   if (P.features.homebrew) applyHomebrewFeature();
 
@@ -351,7 +394,10 @@ function bloodHandleAction(act, b) {
   function toastSafe(msg, kind) {
     if (typeof window.toast === "function") window.toast(msg, kind);
   }
-  function scoreOf(key) { return byKey[key] ? byKey[key].score : 10; }
+  function scoreOf(key) {
+    const base = byKey[key] ? byKey[key].score : 10;
+    return P.features.gauntlets ? gauntletsScore(key, base) : base;
+  }
   function saveBonus(key) {
     return mod(scoreOf(key)) + (D.savesProf.indexOf(key) >= 0 ? D.meta.pb : 0);
   }
@@ -392,6 +438,7 @@ function bloodHandleAction(act, b) {
     };
     if (P.features.blood) bloodInitSheetState(s);
     if (P.features.dragon) dragonInitSheetState(s);
+    if (P.features.attunement) s.attunement = (P.defaultAttunement || []).slice(0, P.attunementLimit || 3);
     if (P.features.perSheetCounters) s.counters = [];
     D.spells.slots.forEach(function (sl) { s.slots[sl.level] = 0; });
     D.resources.forEach(function (r) { s.res[r.id] = 0; });
@@ -441,6 +488,17 @@ function bloodHandleAction(act, b) {
     };
     if (P.features.blood) bloodNormalizeSheet(raw, s);
     if (P.features.dragon) dragonNormalizeSheet(raw, s);
+    if (P.features.attunement) {
+      const limit = P.attunementLimit || 3;
+      const defaults = P.defaultAttunement || [];
+      s.attunement = Array.isArray(raw.attunement)
+        ? raw.attunement
+            .filter(function (n) { return typeof n === "string"; })
+            .map(function (n) { return n.trim(); })
+            .filter(function (n) { return n; })
+            .slice(0, limit)
+        : defaults.slice(0, limit);
+    }
     if (P.features.perSheetCounters) s.counters = normalizeCounters(raw.counters);
 
     D.spells.slots.forEach(function (sl) {
@@ -461,6 +519,7 @@ function bloodHandleAction(act, b) {
       sheets: {}
     };
     if (!P.features.perSheetCounters) store.counters = [];
+    if (P.features.gauntlets) store.gauntlets = false;
     return store;
   }
 
@@ -471,6 +530,7 @@ function bloodHandleAction(act, b) {
     if (raw.v === 2 && raw.sheets && typeof raw.sheets === "object") {
       const store = defStore();
       store.xp = Math.max(0, int(raw.xp, 0));
+      if (P.features.gauntlets) store.gauntlets = !!raw.gauntlets;
       store.xpLog = Array.isArray(raw.xpLog)
         ? raw.xpLog
             .filter(function (e) { return e && isFinite(Number(e.amount)); })
@@ -518,6 +578,7 @@ function bloodHandleAction(act, b) {
     const level = String(ROOT.current);
     const store = defStore();
     store.xp = Math.max(0, int(raw.xp, 0));
+    if (P.features.gauntlets) store.gauntlets = !!raw.gauntlets;
     store.xpLog = [];
     store.activeLevel = level;
     if (!P.features.perSheetCounters) store.counters = normalizeCounters(raw.counters);
@@ -887,15 +948,18 @@ function bloodHandleAction(act, b) {
     document.getElementById("sheetAbilities").innerHTML =
       '<div class="abilgrid">' + D.abilities.map(function (a) {
         const adv = (D.savesAdv || []).indexOf(a.key) >= 0;
+        const score = scoreOf(a.key);
+        const boosted = P.features.gauntlets && score !== a.score && a.key === "str";
         return '<div class="abil card">' +
-          '<div class="an">' + a.name + "</div>" +
-          '<div class="as">' + a.score + "</div>" +
-          '<div class="am">' + fmt(mod(a.score)) + "</div>" +
+          '<div class="an">' + a.name + (boosted ? ' <span class="badge gold" title="Перчатки силы Огра">19</span>' : "") + "</div>" +
+          '<div class="as">' + score + "</div>" +
+          '<div class="am">' + fmt(mod(score)) + "</div>" +
           '<button class="rollmini" data-act="save" data-key="' + a.key + '"' +
             (adv ? ' title="Преимущество"' : "") + ">Спас " +
             fmt(saveBonus(a.key)) + (adv ? " ⬢" : "") + "</button>" +
         "</div>";
-      }).join("") + "</div>";
+      }).join("") + "</div>" +
+      (P.features.gauntlets ? gauntletsToggleHTML() : "");
 
     const resistances = D.resistances || [];
     if (P.ui.resistanceMode === "vampire") {
@@ -986,43 +1050,49 @@ function bloodHandleAction(act, b) {
     const magic = Array.isArray(W.magic) ? W.magic : [];
     const treasures = Array.isArray(W.treasures) ? W.treasures : [];
 
-    if (P.features.attunement) {
-      const normName = function (n) {
-        return String(n || "").trim().toLowerCase().replace(/ё/g, "е")
-          .replace(/[–—-]/g, "-").replace(/\s+/g, " ");
-      };
-      const isAttuned = function (it) {
-        const full = normName(it.item + (it.effect ? " — " + it.effect : ""));
-        const bare = normName(it.item);
-        return S.attunement.some(function (n) {
-          const v = normName(n);
-          return v === full || v === bare;
-        });
-      };
-      const magicLabel = function (it) {
-        return it.item + (it.effect ? " — " + it.effect : "");
-      };
+    const attunementEnabled = P.features.attunement;
+    const attunementLimit = P.attunementLimit || 3;
+    const normName = function (n) {
+      return String(n || "").trim().toLowerCase().replace(/ё/g, "е")
+        .replace(/[–—-]/g, "-").replace(/\s+/g, " ");
+    };
+    const isAttuned = function (it) {
+      if (!attunementEnabled) return false;
+      const full = normName(it.item + (it.effect ? " — " + it.effect : ""));
+      const bare = normName(it.item);
+      return (S.attunement || []).some(function (n) {
+        const v = normName(n);
+        return v === full || v === bare;
+      });
+    };
+    const magicLabel = function (it) {
+      return it.item + (it.effect ? " — " + it.effect : "");
+    };
+    let attunementHTML = "";
+    if (attunementEnabled) {
+      const attunement = S.attunement || [];
       const names = magic.map(magicLabel).filter(Boolean);
       const datalist = '<datalist id="attuneNames">' + names.map(function (n) {
         return '<option value="' + esc(n) + '"></option>';
       }).join("") + "</datalist>";
-
-      let h = '<div class="card">' +
-        '<div class="reshead"><b>Настройка</b><span class="muted">' + S.attunement.length + " / 3</span></div>" +
+      attunementHTML = '<div class="card">' +
+        '<div class="reshead"><b>Настройка</b><span class="muted">' + attunement.length + " / " + attunementLimit + "</span></div>" +
         datalist +
-        (S.attunement.length
-          ? S.attunement.map(function (n, i) {
+        (attunement.length
+          ? attunement.map(function (n, i) {
               return '<div class="attunerow"><input list="attuneNames" data-attune="' + i +
                 '" value="' + esc(n) + '" placeholder="Магический предмет">' +
                 '<button class="del" data-act="attuneRemove" data-i="' + i + '" aria-label="Убрать">×</button></div>';
             }).join("")
           : '<div class="hint">Пока ничего не настроено.</div>') +
-        (S.attunement.length < 3
+        (attunement.length < attunementLimit
           ? '<button class="btn small" data-act="attuneAdd" style="margin-top:8px">+ предмет</button>'
           : "") +
-        '<div class="hint">До 3 предметов. Список редактируется здесь; сами предметы ведутся в кошельке.</div>' +
+        '<div class="hint">До ' + attunementLimit + ' предметов. Список редактируется здесь; сами предметы ведутся в кошельке.</div>' +
       "</div>";
+    }
 
+    if (P.features.legacyEquipment) {
       const row = function (it, extra) {
         const url = it.url || itemUrl(it.item);
         return '<div class="eqrow"><div><span class="eqname">' + esc(it.item || "") + "</span>" +
@@ -1034,6 +1104,7 @@ function bloodHandleAction(act, b) {
         "</div>";
       };
 
+      let h = attunementHTML;
       h += '<div class="card"><div class="eqtitle">Обычные предметы</div>' +
         (items.length
           ? items.map(function (it) { return row(it, it.note); }).join("")
@@ -1065,6 +1136,7 @@ function bloodHandleAction(act, b) {
       const mass = w > 0 && q > 0 ? Math.round(w * q * 100) / 100 + " фнт" : "";
       const line = [extra, mass].filter(Boolean).join(" · ");
       return '<div class="eqrow"><div><span class="eqname">' + esc(it.item || "") + "</span>" +
+        (isAttuned(it) ? ' <span class="badge gold">настроен</span>' : "") +
         (line ? '<div class="hint">' + esc(line) + "</div>" : "") +
         (it.owner ? '<div class="hint">У кого: ' + esc(it.owner) + "</div>" : "") +
         "</div>" +
@@ -1072,7 +1144,7 @@ function bloodHandleAction(act, b) {
       "</div>";
     };
 
-    let h = '<div class="card"><div class="eqtitle">Обычные предметы</div>' +
+    let h = attunementHTML + '<div class="card"><div class="eqtitle">Обычные предметы</div>' +
       (items.length
         ? items.map(function (it) { return row(it, it.note); }).join("")
         : '<div class="hint">В кошельке пока пусто.</div>') +
@@ -1293,13 +1365,18 @@ function bloodHandleAction(act, b) {
         : "");
 
     document.getElementById("combatAttacks").innerHTML = D.attacks.map(function (a) {
+      const hit = a.hitAbility ? mod(scoreOf(a.hitAbility)) + D.meta.pb : a.hit;
+      let note = a.note || "";
+      if (a.hitAbility) {
+        note = note.replace(/Сила\s*[+−-]?\d+/, "Сила " + fmt(mod(scoreOf(a.hitAbility))));
+      }
       if (isDragon) {
         return '<div class="card atk">' +
           '<div class="atkhead"><b>' + esc(a.name) + "</b>" +
             '<span class="muted">' + (a.save ? "Сл " + a.dc + " · спас. " + a.save : "") + "</span></div>" +
           '<div class="btnrow">' +
-            (a.hit != null ? '<button class="btn small" data-act="atkHit" data-hit="' + a.hit +
-              '" data-name="' + esc(a.name) + '">Атака ' + fmt(a.hit) + "</button>" : "") +
+            (hit != null ? '<button class="btn small" data-act="atkHit" data-hit="' + hit +
+              '" data-name="' + esc(a.name) + '">Атака ' + fmt(hit) + "</button>" : "") +
             (a.dmg ? '<button class="btn small" data-act="atkDmg" data-dmg="' + a.dmg +
               '" data-type="' + esc(a.type) + '" data-name="' + esc(a.name) + '">Урон ' +
               a.dmg.replace("d", "к") + "</button>" : "") +
@@ -1309,20 +1386,20 @@ function bloodHandleAction(act, b) {
             (a.heal ? '<button class="btn small" data-act="swordHeal" data-dmg="' + a.heal +
               '">Лечение зарядом</button>' : "") +
           "</div>" +
-          (a.note ? '<div class="hint">' + esc(drakeText(a.note)) + "</div>" : "") +
+          (a.note ? '<div class="hint">' + esc(drakeText(note)) + "</div>" : "") +
         "</div>";
       }
       return '<div class="card atk">' +
         '<div class="atkhead"><b>' + esc(a.name) + "</b>" +
-          '<span class="muted">' + fmt(a.hit) + " · " + a.dmg.replace("d", "к") + " " + esc(a.type) + "</span></div>" +
+          '<span class="muted">' + fmt(hit) + " · " + a.dmg.replace("d", "к") + " " + esc(a.type) + "</span></div>" +
         '<div class="btnrow">' +
-          '<button class="btn small" data-act="atkHit" data-hit="' + a.hit +
-            '" data-name="' + esc(a.name) + '">Атака ' + fmt(a.hit) + "</button>" +
+          '<button class="btn small" data-act="atkHit" data-hit="' + hit +
+            '" data-name="' + esc(a.name) + '">Атака ' + fmt(hit) + "</button>" +
           '<button class="btn small" data-act="atkDmg" data-dmg="' + a.dmg +
             '" data-type="' + esc(a.type) + '" data-name="' + esc(a.name) + '">Урон ' +
             a.dmg.replace("d", "к") + "</button>" +
         "</div>" +
-        (a.note ? '<div class="hint">' + esc(a.note) + "</div>" : "") +
+        (a.note ? '<div class="hint">' + esc(note) + "</div>" : "") +
       "</div>";
     }).join("");
 
@@ -1668,6 +1745,8 @@ function bloodHandleAction(act, b) {
       shortRest();
     } else if (act === "restLong") {
       longRest();
+    } else if (P.features.gauntlets && gauntletsHandleAction(act, b)) {
+      /* особенность профиля обработана в фиче gauntlets.js */
     } else if (P.features.dragon && dragonHandleAction(act, b)) {
       /* особенность профиля обработана в фиче dragon.js */
     } else if (P.features.blood && bloodHandleAction(act, b)) {
@@ -1727,7 +1806,7 @@ function bloodHandleAction(act, b) {
     } else if (act === "atkDmg") {
       rollDamage(b.dataset.dmg, "Урон: " + b.dataset.name, b.dataset.type);
     } else if (P.features.attunement && act === "attuneAdd") {
-      if (S.attunement.length < 3) { S.attunement.push(""); save(); renderEquipment(); }
+      if (S.attunement.length < (P.attunementLimit || 3)) { S.attunement.push(""); save(); renderEquipment(); }
     } else if (P.features.attunement && act === "attuneRemove") {
       S.attunement.splice(int(b.dataset.i, 0), 1);
       save();
@@ -1860,7 +1939,7 @@ function bloodHandleAction(act, b) {
         sheet: S
       };
     }
-    return {
+    const payload = {
       app: P.exportApp,
       version: P.exportVersion,
       exportedAt: new Date().toISOString(),
@@ -1870,6 +1949,8 @@ function bloodHandleAction(act, b) {
       activeLevel: W.activeLevel,
       sheets: W.sheets
     };
+    if (P.features.gauntlets) payload.gauntlets = !!W.gauntlets;
+    return payload;
   }
 
   function exportAll() {
@@ -1965,7 +2046,7 @@ function bloodHandleAction(act, b) {
     return JSON.parse(json);
   }
   function buildSharePayload() {
-    return {
+    const payload = {
       app: P.shareApp,
       v: P.shareVersion,
       exportedAt: new Date().toISOString(),
@@ -1975,6 +2056,8 @@ function bloodHandleAction(act, b) {
       activeLevel: W.activeLevel,
       sheets: W.sheets
     };
+    if (P.features.gauntlets) payload.gauntlets = !!W.gauntlets;
+    return payload;
   }
   async function buildShareLink() {
     const encoded = await encodeSharePayload(buildSharePayload());
@@ -2139,7 +2222,8 @@ function bloodHandleAction(act, b) {
     resetAll: resetAll,
     shareLink: shareLink,
     buildShareLink: buildShareLink,
-    refreshEquipment: renderEquipment
+    refreshEquipment: renderEquipment,
+    getAbilityScore: scoreOf
   };
 
   window.addEventListener(P.walletEvent, renderEquipment);
@@ -2148,6 +2232,9 @@ function bloodHandleAction(act, b) {
   if (shareBtn) shareBtn.addEventListener("click", function () { shareLink(); });
 
   renderAll();
+  if (window.WalletApp && typeof window.WalletApp.refreshWeight === "function") {
+    window.WalletApp.refreshWeight();
+  }
   if (typeof window.switchTab === "function") window.switchTab("sheet");
   if (P.features.hashChange) window.addEventListener("hashchange", function () { handleSharedHash(); });
   handleSharedHash();

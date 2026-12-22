@@ -6,7 +6,6 @@ function dragonInitSheetState(s) {
   s.dragon = { active: false, hp: 0, max: 0 };
   s.dragonBreath = { ready: true, last: null };
   s.dspells = {};
-  s.attunement = P.defaultAttunement.slice();
   D.dragon.spells.forEach(function (sp) { s.dspells[sp.id] = 0; });
 }
 
@@ -43,13 +42,6 @@ function dragonNormalizeSheet(raw, s) {
     ready: !(raw.dragonBreath && raw.dragonBreath.ready === false),
     last: raw.dragonBreath && raw.dragonBreath.last != null ? int(raw.dragonBreath.last, 0) : null
   };
-  s.attunement = Array.isArray(raw.attunement)
-    ? raw.attunement
-        .filter(function (n) { return typeof n === "string"; })
-        .map(function (n) { return n.trim(); })
-        .filter(function (n) { return n; })
-        .slice(0, 3)
-    : P.defaultAttunement.slice();
   s.dspells = {};
   D.dragon.spells.forEach(function (sp) {
     s.dspells[sp.id] = clamp(int((raw.dspells || {})[sp.id], 0), 0, 1);

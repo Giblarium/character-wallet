@@ -24,6 +24,7 @@ src/
     legacy-magic.js     Аргентос: магия редакции 2014
     legacy-wallet.js    Аргентос: миграции старого кошелька
     blood.js            Эланор: кровь, кормление, торпор, личность
+    gauntlets.js        Эланор: перчатки силы Огра (Сила 19)
     homebrew.js         Эланор: пакеты хоумбру 5+
   profiles/
     argentos/           profile.mjs, sheet-data.js, items-data.js, theme.css, ассеты, partials/

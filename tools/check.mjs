@@ -43,7 +43,9 @@ check("события кошельков уникальны", new Set(walletEven
 check("ключи Аргентоса сохранены", argentos.sheetKey === "argentos-sheet-v1" && argentos.walletKey === "argentos-wallet-v2");
 check("ключи Эланор сохранены", elanor.sheetKey === "elanor-sheet-v1" && elanor.walletKey === "elanor-wallet-v1");
 check("приложения экспорта уникальны", new Set(profiles.map((p) => p.exportApp)).size === profiles.length);
-check("наборы фич не смешаны", argentos.features.dragon && argentos.features.lk && !elanor.features.dragon && elanor.features.blood && !argentos.features.blood);
+check("наборы фич не смешаны", argentos.features.dragon && argentos.features.lk && !elanor.features.dragon && elanor.features.blood && elanor.features.gauntlets && !elanor.features.lk && !argentos.features.blood);
+check("лимит настроек: Аргентос 3", argentos.attunementLimit === 3);
+check("лимит настроек: Эланор 5", elanor.attunementLimit === 5);
 
 // 3. Данные и каталоги профилей.
 for (const p of profiles) {
@@ -77,12 +79,14 @@ for (const p of profiles) {
   if (p.features.homebrew) expectedFeatures.push("features/homebrew.js");
   if (p.features.dragon) expectedFeatures.push("features/dragon.js");
   if (p.features.blood) expectedFeatures.push("features/blood.js");
+  if (p.features.gauntlets) expectedFeatures.push("features/gauntlets.js");
   if (p.features.legacyMagic) expectedFeatures.push("features/legacy-magic.js");
   for (const f of expectedFeatures) check(`${p.id}: подключена фича ${f}`, sheet.includes(`/* --- ${f} --- */`));
   const otherProfile = profiles.find((x) => x.id !== p.id);
   const foreignSheetFeatures = [];
   if (otherProfile.features.dragon && !p.features.dragon) foreignSheetFeatures.push("features/dragon.js");
   if (otherProfile.features.blood && !p.features.blood) foreignSheetFeatures.push("features/blood.js");
+  if (otherProfile.features.gauntlets && !p.features.gauntlets) foreignSheetFeatures.push("features/gauntlets.js");
   if (otherProfile.features.legacyMagic && !p.features.legacyMagic) foreignSheetFeatures.push("features/legacy-magic.js");
   for (const f of foreignSheetFeatures) check(`${p.id}: нет чужой фичи ${f}`, !sheet.includes(`/* --- ${f} --- */`));
   if (otherProfile.features.lk && !p.features.lk) check(`${p.id}: нет чужой фичи features/lk.js`, !wallet.includes("/* --- features/lk.js --- */"));

@@ -28,9 +28,11 @@ export default {
   shareVersion: 3,
   exportVersion: 3,
   defaultAttunement: ["Хрустальный клинок", "Многообразный инструмент"],
+  attunementLimit: 3,
   features: {
     lk: true,
     dragon: true,
+    legacyEquipment: true,
     attunement: true,
     deathSaves: true,
     perSheetCounters: true,

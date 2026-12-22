@@ -17,6 +17,7 @@ const SHEET_FEATURES = [
   ["homebrew", "features/homebrew.js"],
   ["dragon", "features/dragon.js"],
   ["blood", "features/blood.js"],
+  ["gauntlets", "features/gauntlets.js"],
   ["legacyMagic", "features/legacy-magic.js"]
 ];
 const WALLET_FEATURES = [
