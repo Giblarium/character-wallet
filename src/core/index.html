@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="{{themeColor}}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>{{appTitle}}</title>
+<style>
+{{themeCss}}
+{{appCss}}
+</style>
+<link rel="stylesheet" href="sheet.css">
+</head>
+<body>
+<header>
+  <div class="h-row">
+    <div>
+      <h1>{{headerName}}</h1>
+      <div class="sub" id="stamp">{{headerSub}}</div>
+    </div>
+    <button class="h-gear" id="dataBtn" aria-label="Данные приложения" title="Данные приложения">⚙</button>
+  </div>
+  <div class="h-stats" id="hStats"></div>
+</header>
+
+<main>
+  <section class="tab active" id="tab-sheet">
+    <div id="sheetHero"></div>
+    <div id="sheetQuick" class="quickgrid"></div>
+    <div id="sheetXp"></div>
+    <h2>Характеристики и спасброски</h2>
+    <div id="sheetAbilities"></div>
+    <h2>{{ui.resistanceHeading}}</h2>
+    <div id="sheetResistances"></div>
+    <h2>Навыки</h2>
+    <div id="sheetSkills"></div>
+    <h2>Умения и черты</h2>
+    <div id="sheetFeatures"></div>
+    <h2>Снаряжение</h2>
+    <div id="sheetEquipment"></div>
+    <h2>Счётчики</h2>
+{{#unless features.perSheetCounters}}
+    <div class="hint" style="margin:-4px 0 8px">Счётчики принадлежат персонажу: одни и те же на любом уровне.</div>
+{{/unless}}
+    <div id="sheetCounters"></div>
+{{#unless features.perSheetCounters}}
+    <div id="sheetPersonality"></div>
+{{/unless}}
+  </section>
+
+  <section class="tab" id="tab-combat">
+    <div id="combatMain"></div>
+    <h2>Ресурсы</h2>
+    <div id="combatResources" class="resgrid"></div>
+    <h2>Атаки</h2>
+    <div id="combatAttacks"></div>
+    <h2>Особые действия</h2>
+    <div id="combatSpecial"></div>
+    <h2>Кубики</h2>
+    <div id="combatDice"></div>
+    <h2>Журнал бросков</h2>
+    <div id="combatLog"></div>
+  </section>
+
+  <section class="tab" id="tab-magic">
+    <div id="magicTop"></div>
+    <h2>Заклинания</h2>
+    <div id="magicList"></div>
+    <h2>{{ui.magicExtraHeading}}</h2>
+    <div id="magicExtra"></div>
+  </section>
+
+{{> feature-tab.html}}
+
+  <section class="tab" id="tab-wallet">
+    <div class="wseg" id="walletSeg">
+      <button data-wsub="wallets" class="active">Кошельки</button>
+{{#if features.lk}}
+      <button data-wsub="lk">ЛК</button>
+{{/if}}
+      <button data-wsub="treasures">Ценности</button>
+      <button data-wsub="journal">Журнал</button>
+    </div>
+
+  <section class="wallet-panel active" id="tab-wallets">
+    <h2>Кошельки · итого <span id="grand">≈ 0 зм</span></h2>
+    <div id="wallets"></div>
+  </section>
+
+{{#if features.lk}}
+  <section class="wallet-panel" id="tab-lk">
+    <h2>ЛК — топливо Фроствинга</h2>
+    <div class="card">
+      <div class="field">
+        <label>Запас всего, ЛК</label>
+        <input inputmode="numeric" data-lk="stock" placeholder="0">
+      </div>
+      <div class="field">
+        <label>Израсходовано перелётов, КП</label>
+        <input inputmode="numeric" data-lk="kp" placeholder="0">
+      </div>
+      <div class="computed" id="lk-calc"></div>
+      <div class="field" style="margin-top:10px">
+        <label>У кого хранится</label>
+        <input data-lk="holder" placeholder="напр. у Аргентоса / у Прыгуна">
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label>Заметка (перелёты, планы)</label>
+        <textarea data-lk="note" rows="2"></textarea>
+      </div>
+      <div class="hint">Расход дрейка — 5 ЛК за 1 КП космического перемещения.</div>
+    </div>
+  </section>
+{{/if}}
+
+{{> wallet-tables.html}}
+
+  <section class="wallet-panel" id="tab-journal">
+    <div class="rowhead">
+      <h2>Журнал операций</h2>
+      <button class="btn small" data-add="journal">+ строка</button>
+    </div>
+    <div class="card">
+      <table id="journal"><thead>
+        <tr><th style="width:22%">Дата</th><th>Описание</th><th style="width:17%">Приход</th><th style="width:17%">Расход</th><th style="width:20%">Кому/от кого</th><th style="width:30px"></th></tr>
+      </thead><tbody></tbody>
+      <tfoot></tfoot></table>
+    </div>
+  </section>
+  </section>
+
+  <section class="tab" id="tab-data">
+    <button class="btn small data-back" id="backFromData">← Назад</button>
+    <h2>Данные</h2>
+    <div class="card">
+      <button class="btn primary block" id="install" style="display:none">Установить на главный экран</button>
+      <button class="btn block" id="print" style="margin-top:8px">Печать / PDF</button>
+      <button class="btn block" id="export" style="margin-top:8px">Экспорт в файл (JSON)</button>
+      <button class="btn block" id="share" style="margin-top:8px">Поделиться ссылкой</button>
+      <label class="btn block" for="importfile" style="margin-top:8px">Импорт из файла</label>
+      <input type="file" id="importfile" accept="application/json,.json" style="display:none">
+      <button class="btn block danger" id="reset" style="margin-top:8px">Сбросить всё</button>
+    </div>
+    <div class="card warn">
+      <b>Установка на Android</b>
+      <div class="hint" style="color:inherit">
+        Открой приложение в Chrome → меню «⋮» → «Установить приложение» / «Добавить на главный экран».
+        Приложение работает офлайн, данные хранятся только на этом устройстве.
+      </div>
+    </div>
+    <div class="card">
+      <div class="hint">Данные хранятся в памяти браузера. Делай «Экспорт», чтобы не потерять их при очистке данных или смене телефона.</div>
+    </div>
+{{#if features.showAppVersion}}
+    <div class="card">
+      <div class="reshead"><b>Версия приложения</b><span class="muted" id="appVersion"></span></div>
+    </div>
+{{/if}}
+  </section>
+</main>
+
+<nav>
+  <button data-tab="sheet" class="active"><span class="ic">👤</span>Лист</button>
+  <button data-tab="combat"><span class="ic">⚔️</span>Бой</button>
+  <button data-tab="magic"><span class="ic">✨</span>Магия</button>
+  <button data-tab="{{ui.featureTab.id}}"><span class="ic">{{ui.featureTab.icon}}</span>{{ui.featureTab.label}}</button>
+  <button data-tab="wallet"><span class="ic">👝</span>Кошелёк</button>
+</nav>
+
+<button class="fab no-print" id="fab" aria-label="Новая операция">＋</button>
+
+<div class="overlay no-print" id="opOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Новая операция">
+    <div class="sh-head">
+      <div class="t">Новая операция</div>
+      <button class="x" id="opClose" aria-label="Закрыть">×</button>
+    </div>
+    <div class="seg" id="opType">
+      <button data-opt="expense" class="active">− Расход</button>
+      <button data-opt="income">+ Доход</button>
+      <button data-opt="transfer">⇄ Перемещение</button>
+    </div>
+    <div class="field">
+      <label>Сумма</label>
+      <div class="amount-row">
+        <input id="opAmount" inputmode="decimal" placeholder="0" autocomplete="off">
+        <select id="opCoin">
+          <option value="zm">зм</option>
+          <option value="sm">см</option>
+          <option value="mm">мм</option>
+{{#if features.lk}}
+          <option value="lk">ЛК</option>
+{{/if}}
+        </select>
+      </div>
+    </div>
+    <div class="field" id="opFromWrap">
+      <label id="opFromLabel">У кого (списать)</label>
+      <select id="opFrom"></select>
+    </div>
+    <div class="field" id="opToWrap" style="display:none">
+      <label id="opToLabel">Кому (зачислить)</label>
+      <select id="opTo"></select>
+    </div>
+    <div class="field">
+      <label>Комментарий</label>
+      <input id="opNote" placeholder="{{ui.opNotePlaceholder}}" autocomplete="off">
+    </div>
+    <button class="btn primary block" id="opApply" style="padding:13px">Записать</button>
+    <button class="btn block" id="opCancel" style="margin-top:8px">Отмена</button>
+  </div>
+</div>
+
+<div class="overlay no-print" id="pickOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="{{ui.pickOverlayLabel}}">
+    <div class="sh-head">
+      <div class="t">Выбрать предмет</div>
+      <button class="x" id="pickClose" aria-label="Закрыть">×</button>
+    </div>
+    <input id="pickSearch" placeholder="{{ui.pickSearchPlaceholder}}" autocomplete="off">
+    <div class="hint" id="pickCount" style="margin:8px 0 4px"></div>
+    <div class="pick-list" id="pickList" role="listbox"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="items-data.js"></script>
+<script src="sheet-data.js"></script>
+<script>
+window.APP_PROFILE = {{profileJson}};
+</script>
+<script src="wallet.js"></script>
+<script src="sheet.js"></script>
+</body>
+</html>

@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1620">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Аргентос</title>
+<style>
+:root{
+  --bg:#0a1620;
+  --panel:#12202e;
+  --panel2:#16283a;
+  --line:#274257;
+  --ink:#e8f2f8;
+  --dim:#8fb0c4;
+  --accent:#57c6e8;
+  --accent2:#bfe9ff;
+  --good:#7ee0a6;
+  --bad:#f08a8a;
+  --gold:#e8c877;
+
+  --header-top:#0d1b27;
+  --nav-bg:#0d1b27;
+  --toast-bg:#1d3b4d;
+  --warn-bg:#2a1e12;
+  --warn-border:#6a4a22;
+  --warn-text:#f0cf9a;
+
+  --primary-top:#2b6f8c;
+  --primary-bottom:#1f556e;
+  --primary-border:#3d90b3;
+  --fab-top:#3d9ec4;
+  --fab-bottom:#2b6f8c;
+
+  --roll-active-bg:#1d3b4d;
+  --pip-light:#bfe9ff;
+  --pip-mid:#3d9ec4;
+  --pip-border:#7fd3ee;
+  --wseg-cols:4;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;
+    font-size:15px;
+    line-height:1.4;
+    padding-bottom:78px;
+  }
+  header{
+    position:sticky;top:0;z-index:10;
+    background:linear-gradient(180deg,var(--header-top),var(--bg));
+    border-bottom:1px solid var(--line);
+    padding:12px 14px 10px;
+    padding-top:calc(12px + env(safe-area-inset-top));
+  }
+  header h1{font-size:16px;margin:0;font-weight:600;}
+  header .sub{font-size:11.5px;color:var(--dim);margin-top:2px;}
+  main{padding:12px 12px 20px;max-width:640px;margin:0 auto;}
+  section.tab{display:none;}
+  section.tab.active{display:block;animation:fade .15s ease;}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:16px 0 8px;}
+  h2:first-child{margin-top:4px;}
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:12px;
+    margin-bottom:10px;
+  }
+  .card .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;}
+  .card .name{font-weight:600;font-size:15px;}
+  .card .role{font-size:11px;color:var(--dim);}
+  .card .total{font-size:12px;color:var(--gold);white-space:nowrap;}
+  .coins{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+  .coins label{display:block;font-size:10.5px;color:var(--dim);text-align:center;margin-bottom:2px;}
+  input,textarea,select{
+    width:100%;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    border-radius:8px;
+    color:var(--ink);
+    font:inherit;
+    font-size:14px;
+    padding:8px 9px;
+  }
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);}
+  input[inputmode=numeric]{text-align:center;}
+  textarea{resize:vertical;min-height:38px;}
+  .inline{display:flex;gap:8px;align-items:center;margin-top:8px;}
+  .inline > span{font-size:12px;color:var(--dim);white-space:nowrap;}
+  .field{margin-bottom:8px;}
+  .field label{display:block;font-size:11.5px;color:var(--dim);margin-bottom:3px;}
+  .hint{font-size:11px;color:var(--dim);margin-top:4px;}
+  .computed{font-size:13px;color:var(--ink);}
+  .computed b{color:var(--accent2);}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    border-radius:9px;padding:9px 12px;font:inherit;font-size:13.5px;cursor:pointer;
+  }
+  .btn.primary{background:linear-gradient(180deg,var(--primary-top),var(--primary-bottom));border-color:var(--primary-border);}
+  .btn.small{padding:6px 10px;font-size:12.5px;}
+  .btn.danger{color:var(--bad);border-color:#5a2d2d;}
+  .btn.block{width:100%;}
+  .rowhead{display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;}
+  .rowhead h2{margin:0;}
+  table{width:100%;border-collapse:collapse;}
+  th,td{border-bottom:1px solid var(--line);padding:6px 4px;font-size:12.5px;text-align:left;vertical-align:middle;}
+  th{color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;}
+  td input,td select,td textarea{padding:6px 7px;font-size:13px;background:transparent;border:none;border-bottom:1px dashed var(--line);border-radius:0;}
+  td input:focus,td select:focus,td textarea:focus{border-bottom-color:var(--accent);}
+  td select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 12px) 50%,calc(100% - 8px) 50%;background-size:4px 4px,4px 4px;background-repeat:no-repeat;padding-right:20px;}
+  td textarea{display:block;width:100%;resize:none;overflow:hidden;line-height:1.35;min-height:33px;}
+  option{background:var(--panel2);color:var(--ink);}
+  .del{background:none;border:none;color:var(--bad);font-size:18px;cursor:pointer;padding:2px 6px;line-height:1;}
+  .totrow td{color:var(--dim);font-size:12px;}
+  .totrow b{color:var(--accent2);}
+  .note-empty{color:var(--dim);font-size:13px;padding:8px 2px;}
+  nav{
+    position:fixed;left:0;right:0;bottom:0;z-index:10;
+    display:flex;background:var(--nav-bg);border-top:1px solid var(--line);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  nav button{
+    flex:1;background:none;border:none;color:var(--dim);
+    font:inherit;font-size:10.5px;padding:8px 2px 9px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+  }
+  nav button .ic{font-size:18px;line-height:1;}
+  nav button.active{color:var(--accent2);}
+  .pickbtn{background:none;border:none;color:var(--accent);font-size:18px;cursor:pointer;padding:0 2px;line-height:1;}
+  .linkbtn{display:inline-flex;align-items:center;justify-content:center;color:var(--accent);font-size:15px;text-decoration:none;padding:0 2px;line-height:1;}
+  .acts{white-space:nowrap;}
+  .pick-list{max-height:56vh;overflow:auto;margin:0 -4px;}
+  .pick-row{display:flex;align-items:stretch;border-bottom:1px solid var(--line);}
+  .pick-item{flex:1;display:block;text-align:left;background:none;border:none;color:var(--ink);font:inherit;padding:9px 6px;cursor:pointer;}
+  .pick-open{display:flex;align-items:center;justify-content:center;width:38px;color:var(--accent);text-decoration:none;font-size:16px;border-left:1px solid var(--line);}
+  .pick-item:active{background:var(--panel2);}
+  .pick-item .nm{display:block;font-size:13.5px;}
+  .pick-item .mt{display:block;font-size:11px;color:var(--dim);margin-top:2px;}
+  .toast{
+    position:fixed;left:50%;bottom:92px;transform:translateX(-50%);
+    background:var(--toast-bg);border:1px solid var(--accent);color:var(--ink);
+    padding:9px 16px;border-radius:20px;font-size:13px;opacity:0;pointer-events:none;
+    transition:opacity .2s;z-index:20;
+  }
+  .toast.show{opacity:1;}
+  .warn{background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn-text);}
+  body.lock{overflow:hidden;}
+  .fab{
+    position:fixed;right:16px;z-index:15;
+    bottom:calc(72px + env(safe-area-inset-bottom));
+    width:58px;height:58px;border-radius:50%;border:none;cursor:pointer;
+    background:linear-gradient(180deg,var(--fab-top),var(--fab-bottom));color:#fff;
+    font-size:32px;line-height:1;font-weight:300;
+    box-shadow:0 6px 18px rgba(0,0,0,.5);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .fab:active{transform:scale(.95);}
+  .overlay{
+    position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);
+    display:none;align-items:flex-end;justify-content:center;
+  }
+  .overlay.open{display:flex;}
+  .sheet{
+    width:100%;max-width:640px;background:var(--panel);
+    border-radius:16px 16px 0 0;border:1px solid var(--line);border-bottom:none;
+    padding:16px 14px calc(16px + env(safe-area-inset-bottom));
+    max-height:92vh;overflow:auto;animation:slideUp .18s ease;
+  }
+  @keyframes slideUp{from{transform:translateY(26px);opacity:.4}to{transform:none;opacity:1}}
+  .sh-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+  .sh-head .t{font-weight:600;font-size:16px;}
+  .sh-head .x{background:none;border:none;color:var(--dim);font-size:28px;line-height:1;cursor:pointer;padding:0 4px;}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px;}
+  .seg button{
+    background:var(--panel2);border:1px solid var(--line);color:var(--dim);
+    border-radius:10px;padding:11px 4px;font:inherit;font-size:13px;cursor:pointer;
+  }
+  .seg button.active{background:linear-gradient(180deg,var(--primary-top),var(--primary-bottom));border-color:var(--primary-border);color:#fff;}
+  .seg button.active[data-opt="expense"]{background:linear-gradient(180deg,#93413f,#6e2422);border-color:#c05856;}
+  .seg button.active[data-opt="income"]{background:linear-gradient(180deg,#2f7d52,#1f5e3c);border-color:#3da86f;}
+  .amount-row{display:grid;grid-template-columns:1fr 96px;gap:8px;}
+  .amount-row input{font-size:18px;font-weight:600;text-align:right;}
+  @media print{
+    :root{--bg:#fff;--panel:#fff;--panel2:#fff;--line:#888;--ink:#000;--dim:#444;--accent:#000;--accent2:#000;--gold:#000;}
+    header,nav,.no-print{display:none !important;}
+    body{background:#fff;color:#000;padding:0;font-size:11px;}
+    main{max-width:none;padding:0;}
+    section.tab{display:block !important;}
+    .card{break-inside:avoid;page-break-inside:avoid;}
+    @page{size:A4 portrait;margin:12mm;}
+  }
+</style>
+<link rel="stylesheet" href="sheet.css">
+</head>
+<body>
+<header>
+  <div class="h-row">
+    <div>
+      <h1>Аргентос</h1>
+      <div class="sub" id="stamp">D&D 5e · редакция 2014 · кампания «Серебряный Рассвет»</div>
+    </div>
+    <button class="h-gear" id="dataBtn" aria-label="Данные приложения" title="Данные приложения">⚙</button>
+  </div>
+  <div class="h-stats" id="hStats"></div>
+</header>
+
+<main>
+  <section class="tab active" id="tab-sheet">
+    <div id="sheetHero"></div>
+    <div id="sheetQuick" class="quickgrid"></div>
+    <div id="sheetXp"></div>
+    <h2>Характеристики и спасброски</h2>
+    <div id="sheetAbilities"></div>
+    <h2>Сопротивления</h2>
+    <div id="sheetResistances"></div>
+    <h2>Навыки</h2>
+    <div id="sheetSkills"></div>
+    <h2>Умения и черты</h2>
+    <div id="sheetFeatures"></div>
+    <h2>Снаряжение</h2>
+    <div id="sheetEquipment"></div>
+    <h2>Счётчики</h2>
+
+    <div id="sheetCounters"></div>
+
+  </section>
+
+  <section class="tab" id="tab-combat">
+    <div id="combatMain"></div>
+    <h2>Ресурсы</h2>
+    <div id="combatResources" class="resgrid"></div>
+    <h2>Атаки</h2>
+    <div id="combatAttacks"></div>
+    <h2>Особые действия</h2>
+    <div id="combatSpecial"></div>
+    <h2>Кубики</h2>
+    <div id="combatDice"></div>
+    <h2>Журнал бросков</h2>
+    <div id="combatLog"></div>
+  </section>
+
+  <section class="tab" id="tab-magic">
+    <div id="magicTop"></div>
+    <h2>Заклинания</h2>
+    <div id="magicList"></div>
+    <h2>Заговоры и дары</h2>
+    <div id="magicExtra"></div>
+  </section>
+
+  <section class="tab" id="tab-dragon">
+    <div id="dragonFrost"></div>
+    <h2>Развитие дрейка</h2>
+    <div id="dragonProgress"></div>
+    <div id="dragonForm"></div>
+  </section>
+
+  <section class="tab" id="tab-wallet">
+    <div class="wseg" id="walletSeg">
+      <button data-wsub="wallets" class="active">Кошельки</button>
+
+      <button data-wsub="lk">ЛК</button>
+
+      <button data-wsub="treasures">Ценности</button>
+      <button data-wsub="journal">Журнал</button>
+    </div>
+
+  <section class="wallet-panel active" id="tab-wallets">
+    <h2>Кошельки · итого <span id="grand">≈ 0 зм</span></h2>
+    <div id="wallets"></div>
+  </section>
+
+
+  <section class="wallet-panel" id="tab-lk">
+    <h2>ЛК — топливо Фроствинга</h2>
+    <div class="card">
+      <div class="field">
+        <label>Запас всего, ЛК</label>
+        <input inputmode="numeric" data-lk="stock" placeholder="0">
+      </div>
+      <div class="field">
+        <label>Израсходовано перелётов, КП</label>
+        <input inputmode="numeric" data-lk="kp" placeholder="0">
+      </div>
+      <div class="computed" id="lk-calc"></div>
+      <div class="field" style="margin-top:10px">
+        <label>У кого хранится</label>
+        <input data-lk="holder" placeholder="напр. у Аргентоса / у Прыгуна">
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label>Заметка (перелёты, планы)</label>
+        <textarea data-lk="note" rows="2"></textarea>
+      </div>
+      <div class="hint">Расход дрейка — 5 ЛК за 1 КП космического перемещения.</div>
+    </div>
+  </section>
+
+
+  <section class="wallet-panel" id="tab-treasures">
+    <div id="weightSummary"></div>
+    <div class="rowhead">
+      <h2>Обычные предметы</h2>
+      <button class="btn small" data-add="items">+ строка</button>
+    </div>
+    <div class="card">
+      <table id="items"><thead>
+        <tr><th style="width:30%">Предмет</th><th style="width:9%">Вес</th><th style="width:8%">Кол</th><th style="width:27%">Заметка</th><th style="width:18%">У кого</th><th style="width:52px"></th><th style="width:26px"></th></tr>
+      </thead><tbody></tbody><tfoot></tfoot></table>
+    </div>
+
+    <div class="rowhead">
+      <h2>Драгоценности и искусство</h2>
+      <button class="btn small" data-add="treasures">+ строка</button>
+    </div>
+    <div class="card">
+      <table id="treasures"><thead>
+        <tr><th>Предмет</th><th style="width:26%">Оценка, зм</th><th style="width:24%">У кого</th><th style="width:30px"></th></tr>
+      </thead><tbody></tbody>
+      <tfoot></tfoot></table>
+    </div>
+
+    <div class="rowhead">
+      <h2>Магические предметы и свитки</h2>
+      <button class="btn small" data-add="magic">+ строка</button>
+    </div>
+    <div class="card">
+      <table id="magic"><thead>
+        <tr><th style="width:32%">Предмет</th><th style="width:9%">Вес</th><th style="width:8%">Кол</th><th style="width:27%">Эффект / редкость</th><th style="width:17%">У кого</th><th style="width:52px"></th><th style="width:26px"></th></tr>
+      </thead><tbody></tbody><tfoot></tfoot></table>
+    </div>
+  </section>
+
+  <section class="wallet-panel" id="tab-journal">
+    <div class="rowhead">
+      <h2>Журнал операций</h2>
+      <button class="btn small" data-add="journal">+ строка</button>
+    </div>
+    <div class="card">
+      <table id="journal"><thead>
+        <tr><th style="width:22%">Дата</th><th>Описание</th><th style="width:17%">Приход</th><th style="width:17%">Расход</th><th style="width:20%">Кому/от кого</th><th style="width:30px"></th></tr>
+      </thead><tbody></tbody>
+      <tfoot></tfoot></table>
+    </div>
+  </section>
+  </section>
+
+  <section class="tab" id="tab-data">
+    <button class="btn small data-back" id="backFromData">← Назад</button>
+    <h2>Данные</h2>
+    <div class="card">
+      <button class="btn primary block" id="install" style="display:none">Установить на главный экран</button>
+      <button class="btn block" id="print" style="margin-top:8px">Печать / PDF</button>
+      <button class="btn block" id="export" style="margin-top:8px">Экспорт в файл (JSON)</button>
+      <button class="btn block" id="share" style="margin-top:8px">Поделиться ссылкой</button>
+      <label class="btn block" for="importfile" style="margin-top:8px">Импорт из файла</label>
+      <input type="file" id="importfile" accept="application/json,.json" style="display:none">
+      <button class="btn block danger" id="reset" style="margin-top:8px">Сбросить всё</button>
+    </div>
+    <div class="card warn">
+      <b>Установка на Android</b>
+      <div class="hint" style="color:inherit">
+        Открой приложение в Chrome → меню «⋮» → «Установить приложение» / «Добавить на главный экран».
+        Приложение работает офлайн, данные хранятся только на этом устройстве.
+      </div>
+    </div>
+    <div class="card">
+      <div class="hint">Данные хранятся в памяти браузера. Делай «Экспорт», чтобы не потерять их при очистке данных или смене телефона.</div>
+    </div>
+
+    <div class="card">
+      <div class="reshead"><b>Версия приложения</b><span class="muted" id="appVersion"></span></div>
+    </div>
+
+  </section>
+</main>
+
+<nav>
+  <button data-tab="sheet" class="active"><span class="ic">👤</span>Лист</button>
+  <button data-tab="combat"><span class="ic">⚔️</span>Бой</button>
+  <button data-tab="magic"><span class="ic">✨</span>Магия</button>
+  <button data-tab="dragon"><span class="ic">🐲</span>Дракон</button>
+  <button data-tab="wallet"><span class="ic">👝</span>Кошелёк</button>
+</nav>
+
+<button class="fab no-print" id="fab" aria-label="Новая операция">＋</button>
+
+<div class="overlay no-print" id="opOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Новая операция">
+    <div class="sh-head">
+      <div class="t">Новая операция</div>
+      <button class="x" id="opClose" aria-label="Закрыть">×</button>
+    </div>
+    <div class="seg" id="opType">
+      <button data-opt="expense" class="active">− Расход</button>
+      <button data-opt="income">+ Доход</button>
+      <button data-opt="transfer">⇄ Перемещение</button>
+    </div>
+    <div class="field">
+      <label>Сумма</label>
+      <div class="amount-row">
+        <input id="opAmount" inputmode="decimal" placeholder="0" autocomplete="off">
+        <select id="opCoin">
+          <option value="zm">зм</option>
+          <option value="sm">см</option>
+          <option value="mm">мм</option>
+
+          <option value="lk">ЛК</option>
+
+        </select>
+      </div>
+    </div>
+    <div class="field" id="opFromWrap">
+      <label id="opFromLabel">У кого (списать)</label>
+      <select id="opFrom"></select>
+    </div>
+    <div class="field" id="opToWrap" style="display:none">
+      <label id="opToLabel">Кому (зачислить)</label>
+      <select id="opTo"></select>
+    </div>
+    <div class="field">
+      <label>Комментарий</label>
+      <input id="opNote" placeholder="напр. покупка припасов" autocomplete="off">
+    </div>
+    <button class="btn primary block" id="opApply" style="padding:13px">Записать</button>
+    <button class="btn block" id="opCancel" style="margin-top:8px">Отмена</button>
+  </div>
+</div>
+
+<div class="overlay no-print" id="pickOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Выбор магического предмета">
+    <div class="sh-head">
+      <div class="t">Выбрать предмет</div>
+      <button class="x" id="pickClose" aria-label="Закрыть">×</button>
+    </div>
+    <input id="pickSearch" placeholder="Поиск по названию (рус. / англ.)" autocomplete="off">
+    <div class="hint" id="pickCount" style="margin:8px 0 4px"></div>
+    <div class="pick-list" id="pickList" role="listbox"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="items-data.js"></script>
+<script src="sheet-data.js"></script>
+<script>
+window.APP_PROFILE = {"id":"argentos","distName":"argentos","appTitle":"Аргентос","headerName":"Аргентос","headerSub":"D&D 5e · редакция 2014 · кампания «Серебряный Рассвет»","stampPrefix":"D&D 5e · 2014","themeColor":"#0a1620","dataGlobal":"ARGENTOS","sheetKey":"argentos-sheet-v1","walletKey":"argentos-wallet-v2","walletEvent":"argentos:wallet-changed","walletItemsGlobal":"WALLET_ITEMS","walletVersion":4,"walletCatalog":"magic","walletSeed":[{"id":"argentos","name":"Аргентос Серебряный Рассвет","role":"носит сам"},{"id":"prygun","name":"Прыгун","role":"интендант · финансы и торговля"},{"id":"ship","name":"Бюджет корабля","role":"общий котёл · содержание судна"},{"id":"brunhilda","name":"Брунхильда «Бруни»","role":"оруженосец · снаряжение"},{"id":"liata","name":"Лиата Зеленокосая","role":"конюх · уход за Фроствингом"}],"lkPerKp":5,"appVersion":"v20","exportApp":"argentos","exportFilePrefix":"argentos","shareApp":"argentos","shareVersion":3,"exportVersion":3,"defaultAttunement":["Хрустальный клинок","Многообразный инструмент"],"features":{"lk":true,"dragon":true,"attunement":true,"deathSaves":true,"perSheetCounters":true,"legacyMagic":true,"legacyWallet":true,"legacySheetBackup":true,"activeLevelInventory":true,"legacyExport":true,"hashChange":true,"showAppVersion":true},"ui":{"shareMissing":"В ссылке нет данных Аргентоса","heroAlt":"Портрет Аргентоса","resistanceHeading":"Сопротивления","resistanceMode":"simple","expertLabel":"Хитрец","combineHeroMeta":false,"magicExtraHeading":"Заговоры и дары","countersEmptyHint":"Пока нет счётчиков. Добавь, например «Прочитать книгу».","countersPlaceholder":"Название, напр. Прочитать книгу","concentrationPlaceholder":"напр. Туманное облако","opNotePlaceholder":"напр. покупка припасов","pickOverlayLabel":"Выбор магического предмета","pickSearchPlaceholder":"Поиск по названию (рус. / англ.)","itemLinkAria":"Открыть на dnd.su","itemLinkTitle":"Открыть на dnd.su","equipmentLinkAria":"Открыть на dnd.su","equipmentLinkTitle":"Открыть на dnd.su","magicPickAria":"Выбрать из списка предметов","magicPickTitle":"Выбрать из списка","itemsPick":false,"itemsPickAria":"Выбрать из каталога","itemsPickTitle":"Выбрать из каталога","pickOpenAria":"Открыть на dnd.su","pickOpenTitle":"Открыть на dnd.su","featureGroups":[{"id":"background","title":"Предыстория"},{"id":"species","title":"Вид"},{"id":"feat","title":"Черты"},{"id":"class","title":"Класс"}],"featureTab":{"id":"dragon","icon":"🐲","label":"Дракон"}}};
+</script>
+<script src="wallet.js"></script>
+<script src="sheet.js"></script>
+</body>
+</html>
