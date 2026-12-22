@@ -21,7 +21,7 @@ export default {
     { id: "liata", name: "Лиата Зеленокосая", role: "конюх · уход за Фроствингом" }
   ],
   lkPerKp: 5,
-  appVersion: "v20",
+  appVersion: "v21",
   exportApp: "argentos",
   exportFilePrefix: "argentos",
   shareApp: "argentos",
@@ -41,8 +41,7 @@ export default {
     legacySheetBackup: true,
     activeLevelInventory: true,
     legacyExport: true,
-    hashChange: true,
-    showAppVersion: true
+    hashChange: true
   },
   ui: {
     shareMissing: "В ссылке нет данных Аргентоса",

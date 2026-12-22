@@ -18,7 +18,7 @@ export default {
     { id: "party", name: "Партийная касса", role: "общий котёл" }
   ],
   lkPerKp: 0,
-  appVersion: "",
+  appVersion: "v21",
   exportApp: "elanor",
   exportFilePrefix: "elanor",
   shareApp: "elanor",
@@ -41,8 +41,7 @@ export default {
     legacySheetBackup: false,
     activeLevelInventory: false,
     legacyExport: false,
-    hashChange: false,
-    showAppVersion: false
+    hashChange: false
   },
   ui: {
     shareMissing: "В ссылке нет данных Эланор",

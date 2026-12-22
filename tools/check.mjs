@@ -46,6 +46,7 @@ check("приложения экспорта уникальны", new Set(profil
 check("наборы фич не смешаны", argentos.features.dragon && argentos.features.lk && !elanor.features.dragon && elanor.features.blood && elanor.features.gauntlets && !elanor.features.lk && !argentos.features.blood);
 check("лимит настроек: Аргентос 3", argentos.attunementLimit === 3);
 check("лимит настроек: Эланор 5", elanor.attunementLimit === 5);
+check("версия задана у обоих профилей", !!argentos.appVersion && !!elanor.appVersion, `${argentos.appVersion}/${elanor.appVersion}`);
 
 // 3. Данные и каталоги профилей.
 for (const p of profiles) {
@@ -68,6 +69,7 @@ for (const p of profiles) {
   check(`${p.id}: в index.html нет нераскрытых токенов`, !/\{\{[#/>]?/.test(html));
   check(`${p.id}: index.html подключает wallet.js и sheet.js`, html.includes('src="wallet.js"') && html.includes('src="sheet.js"'));
   check(`${p.id}: index.html содержит профиль ${p.id}`, html.includes(`"id":"${p.id}"`));
+  check(`${p.id}: в меню «Данные» есть версия приложения`, html.includes('id="appVersion"') && html.includes(`"appVersion":"${p.appVersion}"`));
   const sw = fs.readFileSync(path.join(out, "sw.js"), "utf8");
   check(`${p.id}: sw.js кэширует wallet.js`, sw.includes('"./wallet.js"'));
   check(`${p.id}: sw.js содержит app-id`, sw.includes(`const CACHE = "${p.id}-app-v1";`));
