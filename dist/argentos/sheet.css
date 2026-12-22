@@ -92,7 +92,7 @@
 .ql{font-size:10px;color:var(--dim);margin-top:3px;text-transform:uppercase;letter-spacing:.04em;}
 .qgrid3{display:grid;grid-template-columns:repeat(var(--wseg-cols,3),1fr);gap:8px;text-align:center;}
 
-.abilgrid{display:grid;grid-template-columns:repeat(var(--wseg-cols,3),1fr);gap:8px;}
+.abilgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
 .abil{padding:9px 6px;text-align:center;}
 .abil .an{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.03em;}
 .abil .as{font-size:22px;font-weight:600;line-height:1.15;}
@@ -237,7 +237,7 @@ details.feat:target{border-color:var(--gold);}
 
 @media (max-width:380px){
   .quickgrid{grid-template-columns:repeat(2,1fr);}
-  .abilgrid{grid-template-columns:repeat(var(--wseg-cols,3),1fr);}
+  .abilgrid{grid-template-columns:repeat(3,1fr);}
   .hero-pic{width:78px;height:78px;}
 }
 
