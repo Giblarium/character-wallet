@@ -51,7 +51,7 @@ export default {
     resistanceMode: "vampire",
     expertLabel: "Эксперт",
     combineHeroMeta: true,
-    magicExtraHeading: "Заговоры",
+    magicExtraHeading: "Памятка",
     countersEmptyHint: "Пока нет счётчиков. Добавь, например «Дни без крови».",
     countersPlaceholder: "Название, напр. Дни без крови",
     concentrationPlaceholder: "напр. Внушение",
