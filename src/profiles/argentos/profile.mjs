@@ -33,6 +33,7 @@ export default {
     lk: true,
     dragon: true,
     legacyEquipment: true,
+    preparedSpells: false,
     attunement: true,
     deathSaves: true,
     perSheetCounters: true,

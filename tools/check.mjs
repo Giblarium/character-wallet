@@ -43,7 +43,7 @@ check("события кошельков уникальны", new Set(walletEven
 check("ключи Аргентоса сохранены", argentos.sheetKey === "argentos-sheet-v1" && argentos.walletKey === "argentos-wallet-v2");
 check("ключи Эланор сохранены", elanor.sheetKey === "elanor-sheet-v1" && elanor.walletKey === "elanor-wallet-v1");
 check("приложения экспорта уникальны", new Set(profiles.map((p) => p.exportApp)).size === profiles.length);
-check("наборы фич не смешаны", argentos.features.dragon && argentos.features.lk && !elanor.features.dragon && elanor.features.blood && elanor.features.gauntlets && !elanor.features.lk && !argentos.features.blood);
+check("наборы фич не смешаны", argentos.features.dragon && argentos.features.lk && !elanor.features.dragon && elanor.features.blood && elanor.features.gauntlets && elanor.features.preparedSpells && !argentos.features.preparedSpells && !elanor.features.lk && !argentos.features.blood);
 check("лимит настроек: Аргентос 3", argentos.attunementLimit === 3);
 check("лимит настроек: Эланор 5", elanor.attunementLimit === 5);
 check("версия задана у обоих профилей", !!argentos.appVersion && !!elanor.appVersion, `${argentos.appVersion}/${elanor.appVersion}`);
