@@ -1,3 +1,5 @@
+import { APP_VERSION } from "../../core/version.mjs";
+
 export default {
   id: "elanor",
   distName: "elanor",
@@ -18,7 +20,7 @@ export default {
     { id: "party", name: "Партийная касса", role: "общий котёл" }
   ],
   lkPerKp: 0,
-  appVersion: "v21",
+  appVersion: APP_VERSION,
   exportApp: "elanor",
   exportFilePrefix: "elanor",
   shareApp: "elanor",

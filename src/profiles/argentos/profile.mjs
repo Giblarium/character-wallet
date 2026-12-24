@@ -1,3 +1,5 @@
+import { APP_VERSION } from "../../core/version.mjs";
+
 export default {
   id: "argentos",
   distName: "argentos",
@@ -21,7 +23,7 @@ export default {
     { id: "liata", name: "Лиата Зеленокосая", role: "конюх · уход за Фроствингом" }
   ],
   lkPerKp: 5,
-  appVersion: "v21",
+  appVersion: APP_VERSION,
   exportApp: "argentos",
   exportFilePrefix: "argentos",
   shareApp: "argentos",
