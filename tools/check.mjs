@@ -59,6 +59,12 @@ for (const p of profiles) {
   const itemsList = items[p.walletItemsGlobal];
   check(`${p.id}: items-data.js задаёт window.${p.walletItemsGlobal}`, Array.isArray(itemsList) && itemsList.length > 0);
   check(`${p.id}: manifest содержит имя`, JSON.parse(fs.readFileSync(path.join(dir, "manifest.webmanifest"), "utf8")).name.length > 0);
+  if (p.features.preparedSpells) {
+    const cat = loadWindow(path.join(dir, "cantrips-data.js")).ELANOR_CANTRIPS || [];
+    const keys = new Set(cat.map((c) => c.en));
+    check(`${p.id}: каталог заговоров волшебника (20)`, cat.length === 20, String(cat.length));
+    check(`${p.id}: каталог покрывает известные заговоры`, (rootData.levels[String(rootData.current)].spells.cantrips || []).every((c) => keys.has(c.en)));
+  }
   check(`${p.id}: portrait на месте`, fs.statSync(path.join(dir, "portrait.webp")).size > 0);
 }
 
@@ -73,6 +79,8 @@ for (const p of profiles) {
   const sw = fs.readFileSync(path.join(out, "sw.js"), "utf8");
   check(`${p.id}: sw.js кэширует wallet.js`, sw.includes('"./wallet.js"'));
   check(`${p.id}: sw.js содержит app-id`, sw.includes(`const CACHE = "${p.id}-app-v1";`));
+  check(`${p.id}: sw.js ${p.features.preparedSpells ? "кэширует" : "не кэширует"} cantrips-data.js`,
+    sw.includes('"./cantrips-data.js"') === !!p.features.preparedSpells);
   const sheet = fs.readFileSync(path.join(out, "sheet.js"), "utf8");
   const wallet = fs.readFileSync(path.join(out, "wallet.js"), "utf8");
   check(`${p.id}: sheet.js содержит своё ядро`, sheet.includes(`window.APP_PROFILE`) && sheet.includes("window.SheetApp"));

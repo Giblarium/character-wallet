@@ -7,6 +7,9 @@ const ASSETS = [
   "./sheet-data.js",
   "./wallet.js",
   "./sheet.js",
+{{#if features.preparedSpells}}
+  "./cantrips-data.js",
+{{/if}}
   "./portrait.webp",
   "./manifest.webmanifest",
   "./icon-192.png",

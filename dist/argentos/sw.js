@@ -7,6 +7,7 @@ const ASSETS = [
   "./sheet-data.js",
   "./wallet.js",
   "./sheet.js",
+
   "./portrait.webp",
   "./manifest.webmanifest",
   "./icon-192.png",

@@ -84,8 +84,10 @@ function buildProfile(profile, outRoot) {
   fs.writeFileSync(path.join(outDir, "index.html"), html, "utf8");
 
   fs.copyFileSync(path.join(srcDir, "core", "sheet.css"), path.join(outDir, "sheet.css"));
-  for (const file of ["items-data.js", "sheet-data.js", "manifest.webmanifest", "portrait.webp", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
-    fs.copyFileSync(path.join(profileDir, file), path.join(outDir, file));
+  for (const file of ["items-data.js", "cantrips-data.js", "sheet-data.js", "manifest.webmanifest", "portrait.webp", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
+    const srcFile = path.join(profileDir, file);
+    if (!fs.existsSync(srcFile)) continue;
+    fs.copyFileSync(srcFile, path.join(outDir, file));
   }
 
   const wallet = injectFeatures(read("core/wallet.js"), profile, WALLET_FEATURES);
@@ -93,7 +95,11 @@ function buildProfile(profile, outRoot) {
   fs.writeFileSync(path.join(outDir, "wallet.js"), wallet, "utf8");
   fs.writeFileSync(path.join(outDir, "sheet.js"), sheet, "utf8");
 
-  const sw = read("core/sw.js").replace(/\{\{APP_ID\}\}/g, profile.id);
+  const sw = renderTemplate(
+    read("core/sw.js").replace(/\{\{APP_ID\}\}/g, profile.id),
+    profile,
+    partialDir
+  );
   fs.writeFileSync(path.join(outDir, "sw.js"), sw, "utf8");
 }
 

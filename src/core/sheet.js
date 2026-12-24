@@ -86,7 +86,7 @@
     if (P.features.dragon) dragonInitSheetState(s);
     if (P.features.preparedSpells) {
       s.prepared = defaultPreparedKeys();
-      s.preparedCantrips = defaultPreparedCantripKeys();
+      s.cantrips = defaultKnownCantripKeys();
     }
     if (P.features.attunement) s.attunement = (P.defaultAttunement || []).slice(0, P.attunementLimit || 3);
     if (P.features.perSheetCounters) s.counters = [];
@@ -140,7 +140,7 @@
     if (P.features.dragon) dragonNormalizeSheet(raw, s);
     if (P.features.preparedSpells) {
       s.prepared = normalizePreparedList(raw.prepared);
-      s.preparedCantrips = normalizePreparedCantrips(raw.preparedCantrips);
+      s.cantrips = normalizeKnownCantrips(raw.cantrips);
     }
     if (P.features.attunement) {
       const limit = P.attunementLimit || 3;
@@ -1103,11 +1103,7 @@
 
   function allSpells() {
     if (!D || !D.spells) return [];
-    const list = Array.isArray(D.spells.list) ? D.spells.list : [];
-    const cantrips = (D.spells.cantrips || []).map(function (c) {
-      return Object.assign({ source: "wizard" }, c);
-    });
-    return list.concat(cantrips);
+    return Array.isArray(D.spells.list) ? D.spells.list : [];
   }
 
   function defaultPreparedKeys() {
@@ -1119,10 +1115,9 @@
     return defaults.slice(0, limit);
   }
 
-  function defaultPreparedCantripKeys() {
-    return allSpells()
-      .filter(function (s) { return s.source === "wizard" && s.level === 0; })
-      .map(spellKey);
+  function defaultKnownCantripKeys() {
+    if (!D || !D.spells) return [];
+    return (D.spells.cantrips || []).map(spellKey);
   }
 
   function normalizePreparedList(rawPrepared) {
@@ -1140,33 +1135,118 @@
     return out.slice(0, limit);
   }
 
-  function normalizePreparedCantrips(rawPrepared) {
-    if (!Array.isArray(rawPrepared)) return defaultPreparedCantripKeys();
-    if (!D || !D.spells) return [];
-    const valid = defaultPreparedCantripKeys();
+  function cantripData(key) {
+    const k = String(key);
+    const catalog = window.ELANOR_CANTRIPS || [];
+    const hit = catalog.filter(function (c) { return String(c.en) === k; })[0];
+    if (hit) return Object.assign({}, hit);
+    const fallback = (D.spells.cantrips || []).filter(function (c) { return String(c.en) === k; })[0];
+    return fallback ? Object.assign({}, fallback) : null;
+  }
+
+  function normalizeKnownCantrips(rawCantrips) {
+    const defaults = defaultKnownCantripKeys();
+    const catalog = (window.ELANOR_CANTRIPS || []).map(function (c) { return String(c.en); });
+    const valid = defaults.concat(catalog.filter(function (k) { return defaults.indexOf(k) < 0; }));
+    if (!Array.isArray(rawCantrips)) return defaults.slice();
     const out = [];
-    rawPrepared.forEach(function (key) {
+    rawCantrips.forEach(function (key) {
       const k = String(key);
       if (valid.indexOf(k) >= 0 && out.indexOf(k) < 0) out.push(k);
     });
-    return out;
+    defaults.forEach(function (k) {
+      if (out.length < defaults.length && out.indexOf(k) < 0) out.push(k);
+    });
+    return out.slice(0, Math.max(defaults.length, out.length));
+  }
+
+  function knownCantrips() {
+    const keys = Array.isArray(S.cantrips) ? S.cantrips : defaultKnownCantripKeys();
+    return keys.map(function (key) { return cantripData(key); }).filter(Boolean);
+  }
+
+  function openCantripReplaceOverlay() {
+    const known = knownCantrips();
+    const catalog = (window.ELANOR_CANTRIPS || []).slice().sort(function (a, b) {
+      return String(a.name).localeCompare(String(b.name), "ru");
+    });
+    if (!known.length || !catalog.length) {
+      toastSafe("Каталог заговоров не загружен");
+      return;
+    }
+    const knownKeys = known.map(spellKey);
+    const ov = openOverlay(
+      '<div class="sh-head"><div class="t">Замена заговора</div><button class="x" data-close aria-label="Закрыть">×</button></div>' +
+      '<div class="hint">При Долгом отдыхе выберите известный заговор для замены, затем новый заговор волшебника.</div>' +
+      '<div id="cantripReplaceOld"><div class="eqtitle" style="margin-top:10px">Какой заговор заменить</div>' +
+        known.map(function (c) {
+          return '<button class="btn block" data-old-key="' + esc(spellKey(c)) + '" style="margin-top:6px;text-align:left">' +
+            esc(c.name) + "</button>";
+        }).join("") +
+      "</div>" +
+      '<div id="cantripReplaceNew" style="display:none"><div class="eqtitle" style="margin-top:10px">Новый заговор</div>' +
+        '<input id="cantripNewSearch" placeholder="Поиск заговора" autocomplete="off" style="margin-top:6px">' +
+        '<div id="cantripNewList" class="pick-list" style="margin-top:6px"></div>' +
+      "</div>" +
+      '<button class="btn block" data-close style="margin-top:8px">Отмена</button>'
+    );
+    const newBox = ov.querySelector("#cantripReplaceNew");
+    const newList = ov.querySelector("#cantripNewList");
+    let oldKey = null;
+    const renderNew = function (q) {
+      const nq = String(q || "").toLowerCase().replace(/ё/g, "е");
+      const found = catalog.filter(function (c) {
+        const k = String(c.en);
+        return knownKeys.indexOf(k) < 0 &&
+          (!nq || String(c.name).toLowerCase().replace(/ё/g, "е").indexOf(nq) >= 0);
+      });
+      newList.innerHTML = found.length
+        ? found.map(function (c) {
+            return '<button class="pick-item" data-new-key="' + esc(String(c.en)) + '" style="width:100%;text-align:left">' +
+              '<span class="nm">' + esc(c.name) + '</span><span class="mt">' +
+              esc((c.tags || []).join(" · ")) + "</span></button>";
+          }).join("")
+        : '<div class="hint" style="padding:8px 6px">Ничего не найдено.</div>';
+    };
+    ov.addEventListener("click", function (e) {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-close")) { closeOverlay(ov); return; }
+      if (b.dataset.oldKey) {
+        oldKey = b.dataset.oldKey;
+        newBox.style.display = "";
+        renderNew("");
+        const search = ov.querySelector("#cantripNewSearch");
+        if (search) search.focus();
+        return;
+      }
+      if (b.dataset.newKey && oldKey) {
+        const newKey = b.dataset.newKey;
+        if (newKey === oldKey || knownKeys.indexOf(newKey) >= 0) return;
+        const oldC = cantripData(oldKey);
+        const newC = cantripData(newKey);
+        if (!oldC || !newC) return;
+        const current = Array.isArray(S.cantrips) ? S.cantrips : defaultKnownCantripKeys();
+        S.cantrips = current.map(function (k) { return k === oldKey ? newKey : k; });
+        save();
+        pushLog("Долгий отдых: заговор «" + oldC.name + "» заменён на «" + newC.name + "»");
+        renderMagic();
+        closeOverlay(ov);
+        toastSafe("Заговор заменён: " + newC.name);
+      }
+    });
+    const search = ov.querySelector("#cantripNewSearch");
+    if (search) search.addEventListener("input", function () { renderNew(search.value); });
   }
 
   function isPrepared(sp) {
     if (!sp || sp.source !== "wizard") return false;
     if (!P.features.preparedSpells) return !!sp.prepared;
-    if (sp.level === 0) {
-      return Array.isArray(S.preparedCantrips) && S.preparedCantrips.indexOf(spellKey(sp)) >= 0;
-    }
     return Array.isArray(S.prepared) && S.prepared.indexOf(spellKey(sp)) >= 0;
   }
 
   function preparedLevelCount() {
     return Array.isArray(S.prepared) ? S.prepared.length : 0;
-  }
-
-  function preparedCantripCount() {
-    return Array.isArray(S.preparedCantrips) ? S.preparedCantrips.length : 0;
   }
 
   /* Заклинания, на спасброски от которых действует «Взгляд хищника» (хоумбру 5 ур.). */
@@ -1177,9 +1257,7 @@
     const top = document.getElementById("magicTop");
     if (!top) return;
     const prepared = preparedLevelCount();
-    const preparedCantrips = preparedCantripCount();
     const limit = D.spells.preparedLimit || 0;
-    const cantripTotal = defaultPreparedCantripKeys().length;
     top.innerHTML =
       '<div class="card">' +
         D.spells.sources.map(function (src) {
@@ -1191,8 +1269,7 @@
           "</div>";
         }).join("") +
         '<div class="hint" style="margin-top:6px">Подготовлено: ' +
-          prepared + " / " + limit + " · заговоры: " + preparedCantrips + " / " + cantripTotal +
-          ". Ритуалы можно сотворять без подготовки.</div>" +
+          prepared + " / " + limit + ". Ритуалы можно сотворять без подготовки.</div>" +
       "</div>" +
       D.spells.slots.map(function (sl) {
         const used = S.slots[sl.level] || 0;
@@ -1269,6 +1346,27 @@
       "</div>";
     };
 
+    const cantripList = knownCantrips();
+    let magicHTML = "";
+    if (cantripList.length) {
+      magicHTML += '<h2 class="srcgroup">Заговоры · ' + cantripList.length + "</h2>";
+      magicHTML += cantripList.map(function (c) {
+        const key = spellKey(c);
+        return '<div class="card spell">' +
+          '<div class="spellhead"><b>' + esc(c.name) + '</b><span class="tag">заговор · Волшебник</span></div>' +
+          '<div class="tags">' + (c.tags || []).map(function (t) {
+            return '<span class="chip">' + esc(t) + "</span>";
+          }).join("") + "</div>" +
+          '<div class="hint"' + (/зм/.test(c.components || "") ? ' style="color:var(--gold)"' : "") +
+            '>Компоненты: ' + esc(c.components || "—") + "</div>" +
+          '<div class="spelltext">' + esc(c.text || "") + "</div>" +
+          '<div class="btnrow"><button class="btn small" data-act="castCantrip" data-key="' + esc(key) + '">Сотворить</button></div>' +
+        "</div>";
+      }).join("");
+      magicHTML += '<div class="card"><div class="hint">Волшебник знает заговоры наизусть — они всегда доступны. При Долгом отдыхе можно заменить один заговор другим из списка волшебника.</div>' +
+        '<div class="btnrow"><button class="btn small" data-act="cantripReplaceOpen">Заменить заговор</button></div></div>';
+    }
+
     const indexed = allSpells().map(function (sp, i) { return { sp: sp, i: i }; });
     const byLevel = function (a, b) {
       return (Number(a.sp.level) || 0) - (Number(b.sp.level) || 0) || a.i - b.i;
@@ -1276,33 +1374,22 @@
     const preparedList = indexed.filter(function (o) {
       return o.sp.source !== "wizard" || isPrepared(o.sp);
     }).sort(byLevel);
-    const bookCantrips = indexed.filter(function (o) {
-      return o.sp.source === "wizard" && o.sp.level === 0 && !isPrepared(o.sp);
+    const bookList = indexed.filter(function (o) {
+      return o.sp.source === "wizard" && !isPrepared(o.sp);
     }).sort(byLevel);
-    const bookLeveled = indexed.filter(function (o) {
-      return o.sp.source === "wizard" && o.sp.level > 0 && !isPrepared(o.sp);
-    }).sort(byLevel);
-    const bookCount = bookCantrips.length + bookLeveled.length;
 
-    let magicHTML = "";
     if (preparedList.length) {
       magicHTML += '<h2 class="srcgroup">Подготовленные заклинания · ' + preparedList.length + "</h2>" +
         preparedList.map(function (o) { return spellCard(o.sp, o.i); }).join("");
     }
-    if (bookCount) {
-      magicHTML += '<h2 class="srcgroup">Книга заклинаний · ' + bookCount + "</h2>";
-      if (bookCantrips.length) {
-        magicHTML += '<details class="card book-cantrips"><summary><b>Заговоры</b> <span class="muted">' +
-          bookCantrips.length + "</span></summary><div class=\"book-cantrips-body\">" +
-          bookCantrips.map(function (o) { return spellCard(o.sp, o.i); }).join("") +
-          "</div></details>";
-      }
-      magicHTML += bookLeveled.map(function (o) { return spellCard(o.sp, o.i); }).join("");
+    if (bookList.length) {
+      magicHTML += '<h2 class="srcgroup">Книга заклинаний · ' + bookList.length + "</h2>" +
+        bookList.map(function (o) { return spellCard(o.sp, o.i); }).join("");
     }
     document.getElementById("magicList").innerHTML = magicHTML;
 
     document.getElementById("magicExtra").innerHTML =
-      '<div class="card"><div class="hint">Заклинания волшебника и заговоры готовятся кнопкой в карточке и перемещаются между подготовленными и книгой. Неподготовленные заговоры в книге собраны в свёрнутый блок. Ритуалы отмечены в списке заклинаний; «Знаток ритуалов» позволяет сотворять их без подготовки и без ячейки. В — вербальный, С — соматический, М — материальный компонент.</div></div>';
+      '<div class="card"><div class="hint">Заклинания волшебника готовятся кнопкой в карточке и перемещаются между подготовленными и книгой. Заговоры всегда доступны; при Долгом отдыхе один заговор можно заменить другим. Ритуалы отмечены в списке заклинаний; «Знаток ритуалов» позволяет сотворять их без подготовки и без ячейки. В — вербальный, С — соматический, М — материальный компонент.</div></div>';
   }
 
   function refreshHeader() {
@@ -1469,7 +1556,7 @@
     const sp = allSpells()[i];
     if (!sp) return;
     if (P.features.preparedSpells && sp.source === "wizard" && !isPrepared(sp)) {
-      toastSafe(sp.level === 0 ? "Заговор не подготовлен" : "Заклинание не подготовлено");
+      toastSafe("Заклинание не подготовлено");
       return;
     }
     if (free) {
@@ -1574,52 +1661,40 @@
       toastSafe("Ритуал: " + sp.name);
     } else if (act === "castFree") {
       castSpell(int(b.dataset.i, 0), true);
+    } else if (act === "castCantrip") {
+      const c = cantripData(b.dataset.key);
+      if (!c) return;
+      pushLog("Заговор: " + c.name);
+      renderLog();
+      toastSafe("Заговор сотворён");
+    } else if (P.features.preparedSpells && act === "cantripReplaceOpen") {
+      openCantripReplaceOverlay();
     } else if (P.features.preparedSpells && act === "spellPrepare") {
       const sp = allSpells()[int(b.dataset.i, 0)];
       if (sp && sp.source === "wizard") {
+        if (!Array.isArray(S.prepared)) S.prepared = defaultPreparedKeys();
         const key = spellKey(sp);
-        if (sp.level === 0) {
-          if (!Array.isArray(S.preparedCantrips)) S.preparedCantrips = defaultPreparedCantripKeys();
-          if (S.preparedCantrips.indexOf(key) < 0) {
-            S.preparedCantrips.push(key);
-            save();
-            renderMagic();
-            toastSafe("Заговор подготовлен: " + sp.name);
+        if (S.prepared.indexOf(key) < 0) {
+          if (S.prepared.length >= D.spells.preparedLimit) {
+            toastSafe("Лимит подготовки: " + D.spells.preparedLimit);
+            return;
           }
-        } else {
-          if (!Array.isArray(S.prepared)) S.prepared = defaultPreparedKeys();
-          if (S.prepared.indexOf(key) < 0) {
-            if (S.prepared.length >= D.spells.preparedLimit) {
-              toastSafe("Лимит подготовки: " + D.spells.preparedLimit);
-              return;
-            }
-            S.prepared.push(key);
-            save();
-            renderMagic();
-            toastSafe("Заклинание подготовлено: " + sp.name);
-          }
+          S.prepared.push(key);
+          save();
+          renderMagic();
+          toastSafe("Заклинание подготовлено: " + sp.name);
         }
       }
     } else if (P.features.preparedSpells && act === "spellUnprepare") {
       const sp = allSpells()[int(b.dataset.i, 0)];
       if (sp && sp.source === "wizard") {
+        if (!Array.isArray(S.prepared)) S.prepared = defaultPreparedKeys();
         const key = spellKey(sp);
-        if (sp.level === 0) {
-          if (!Array.isArray(S.preparedCantrips)) S.preparedCantrips = defaultPreparedCantripKeys();
-          if (S.preparedCantrips.indexOf(key) >= 0) {
-            S.preparedCantrips = S.preparedCantrips.filter(function (k) { return k !== key; });
-            save();
-            renderMagic();
-            toastSafe("Убрано из памяти: " + sp.name);
-          }
-        } else {
-          if (!Array.isArray(S.prepared)) S.prepared = defaultPreparedKeys();
-          if (S.prepared.indexOf(key) >= 0) {
-            S.prepared = S.prepared.filter(function (k) { return k !== key; });
-            save();
-            renderMagic();
-            toastSafe("Убрано из памяти: " + sp.name);
-          }
+        if (S.prepared.indexOf(key) >= 0) {
+          S.prepared = S.prepared.filter(function (k) { return k !== key; });
+          save();
+          renderMagic();
+          toastSafe("Убрано из памяти: " + sp.name);
         }
       }
     } else if (act === "atkHit") {

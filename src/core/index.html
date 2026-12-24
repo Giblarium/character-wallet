@@ -230,6 +230,9 @@
 <div class="toast" id="toast"></div>
 
 <script src="items-data.js"></script>
+{{#if features.preparedSpells}}
+<script src="cantrips-data.js"></script>
+{{/if}}
 <script src="sheet-data.js"></script>
 <script>
 window.APP_PROFILE = {{profileJson}};
