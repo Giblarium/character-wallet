@@ -1675,6 +1675,7 @@ function castSpellLegacy(i, free, slotLevel) {
       const badges = [];
       const preparedNow = isPrepared(sp);
       if (preparedNow) badges.push('<span class="badge gold">подготовлено</span>');
+      if (sp.source !== "wizard") badges.push('<span class="badge gold">всегда подготовлено</span>');
       if (sp.ritual) badges.push('<span class="badge">ритуал</span>');
       if (S.hunterGaze && GAZE_SPELLS.indexOf(sp.name) >= 0) {
         badges.push('<span class="badge gold">спас. с помехой</span>');
@@ -1729,25 +1730,39 @@ function castSpellLegacy(i, free, slotLevel) {
     };
 
     const indexed = allSpells().map(function (sp, i) { return { sp: sp, i: i }; });
-    const preparedList = indexed.filter(function (o) {
-      return o.sp.source === "wizard" && isPrepared(o.sp);
-    });
-    const bookList = indexed.filter(function (o) {
-      return o.sp.source === "wizard" && !isPrepared(o.sp);
-    });
-    const otherList = indexed.filter(function (o) { return o.sp.source !== "wizard"; });
-    const section = function (title, list) {
-      if (!list.length) return "";
-      return '<h2 class="srcgroup">' + esc(title) + "</h2>" +
-        list.map(function (o) { return spellCard(o.sp, o.i); }).join("");
+    const byLevel = function (a, b) {
+      return (Number(a.sp.level) || 0) - (Number(b.sp.level) || 0) || a.i - b.i;
     };
-    document.getElementById("magicList").innerHTML =
-      section("Подготовленные заклинания · " + preparedList.length, preparedList) +
-      section("Книга заклинаний · " + bookList.length, bookList) +
-      section("Другие источники", otherList);
+    const preparedList = indexed.filter(function (o) {
+      return o.sp.source !== "wizard" || isPrepared(o.sp);
+    }).sort(byLevel);
+    const bookCantrips = indexed.filter(function (o) {
+      return o.sp.source === "wizard" && o.sp.level === 0 && !isPrepared(o.sp);
+    }).sort(byLevel);
+    const bookLeveled = indexed.filter(function (o) {
+      return o.sp.source === "wizard" && o.sp.level > 0 && !isPrepared(o.sp);
+    }).sort(byLevel);
+    const bookCount = bookCantrips.length + bookLeveled.length;
+
+    let magicHTML = "";
+    if (preparedList.length) {
+      magicHTML += '<h2 class="srcgroup">Подготовленные заклинания · ' + preparedList.length + "</h2>" +
+        preparedList.map(function (o) { return spellCard(o.sp, o.i); }).join("");
+    }
+    if (bookCount) {
+      magicHTML += '<h2 class="srcgroup">Книга заклинаний · ' + bookCount + "</h2>";
+      if (bookCantrips.length) {
+        magicHTML += '<details class="card book-cantrips"><summary><b>Заговоры</b> <span class="muted">' +
+          bookCantrips.length + "</span></summary><div class=\"book-cantrips-body\">" +
+          bookCantrips.map(function (o) { return spellCard(o.sp, o.i); }).join("") +
+          "</div></details>";
+      }
+      magicHTML += bookLeveled.map(function (o) { return spellCard(o.sp, o.i); }).join("");
+    }
+    document.getElementById("magicList").innerHTML = magicHTML;
 
     document.getElementById("magicExtra").innerHTML =
-      '<div class="card"><div class="hint">Заклинания волшебника и заговоры готовятся кнопкой в карточке. Ритуалы отмечены в списке заклинаний; «Знаток ритуалов» позволяет сотворять их без подготовки и без ячейки. В — вербальный, С — соматический, М — материальный компонент.</div></div>';
+      '<div class="card"><div class="hint">Заклинания волшебника и заговоры готовятся кнопкой в карточке и перемещаются между подготовленными и книгой. Неподготовленные заговоры в книге собраны в свёрнутый блок. Ритуалы отмечены в списке заклинаний; «Знаток ритуалов» позволяет сотворять их без подготовки и без ячейки. В — вербальный, С — соматический, М — материальный компонент.</div></div>';
   }
 
   function refreshHeader() {

@@ -265,6 +265,11 @@ details.feat:target{border-color:var(--gold);}
 .srcline:last-child{border-bottom:none;}
 .srcline .hint{margin-top:2px;}
 .srcstat{text-align:center;min-width:44px;}
+.book-cantrips{padding:0;}
+.book-cantrips > summary{cursor:pointer;padding:11px 12px;font-size:13px;color:var(--accent);}
+.book-cantrips > summary .muted{font-size:12px;color:var(--dim);font-weight:400;}
+.book-cantrips-body{padding:0 10px 10px;}
+.book-cantrips-body .spell{margin-bottom:8px;}
 .subspell{padding:9px 0;border-bottom:1px solid var(--line);}
 .subspell:last-child{border-bottom:none;}
 
