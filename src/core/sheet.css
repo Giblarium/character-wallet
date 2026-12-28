@@ -96,6 +96,15 @@
 .abil{padding:9px 6px;text-align:center;}
 .abil .an{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.03em;}
 .abil .as{font-size:22px;font-weight:600;line-height:1.15;}
+.abil .abscore{
+  width:64px;margin:3px auto 0;padding:2px 4px;font-size:21px;font-weight:600;
+  line-height:1.15;text-align:center;background:transparent;border-bottom:1px dashed var(--line);
+  border-radius:0;color:var(--ink);
+}
+.abil .abscore:focus{border-bottom-color:var(--accent);}
+.abil .abscore::-webkit-outer-spin-button,.abil .abscore::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.abil .abscore{-moz-appearance:textfield;appearance:textfield;}
+.ability-hint{margin:-2px 0 10px;line-height:1.35;}
 .abil .am{font-size:12px;color:var(--accent2);}
 .rollmini{
   margin-top:5px;width:100%;background:var(--panel2);border:1px solid var(--line);

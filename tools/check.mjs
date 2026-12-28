@@ -1,4 +1,4 @@
-// Проверка репозитория: актуальность dist/, профили, данные и существующие проверки.
+// Проверка репозитория: актуальность dist/, профили, данные и проверки механики.
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -6,9 +6,22 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import argentos from "../src/profiles/argentos/profile.mjs";
 import elanor from "../src/profiles/elanor/profile.mjs";
+import merrick from "../src/profiles/merrick/profile.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const profiles = [argentos, elanor];
+const profiles = [argentos, elanor, merrick];
+const SHEET_FEATURES = [
+  ["homebrew", "features/homebrew.js"],
+  ["dragon", "features/dragon.js"],
+  ["blood", "features/blood.js"],
+  ["gauntlets", "features/gauntlets.js"],
+  ["legacyMagic", "features/legacy-magic.js"],
+  ["psionics", "features/psionics.js"]
+];
+const WALLET_FEATURES = [
+  ["lk", "features/lk.js"],
+  ["legacyWallet", "features/legacy-wallet.js"]
+];
 const problems = [];
 const ok = [];
 
@@ -42,11 +55,21 @@ check("ключи кошельков уникальны", new Set(walletKeys).si
 check("события кошельков уникальны", new Set(walletEvents).size === walletEvents.length);
 check("ключи Аргентоса сохранены", argentos.sheetKey === "argentos-sheet-v1" && argentos.walletKey === "argentos-wallet-v2");
 check("ключи Эланор сохранены", elanor.sheetKey === "elanor-sheet-v1" && elanor.walletKey === "elanor-wallet-v1");
+check("ключи Меррика заданы", merrick.sheetKey === "merrick-sheet-v1" && merrick.walletKey === "merrick-wallet-v1");
 check("приложения экспорта уникальны", new Set(profiles.map((p) => p.exportApp)).size === profiles.length);
-check("наборы фич не смешаны", argentos.features.dragon && argentos.features.lk && !elanor.features.dragon && elanor.features.blood && elanor.features.gauntlets && elanor.features.preparedSpells && !argentos.features.preparedSpells && !elanor.features.lk && !argentos.features.blood);
+check("наборы фич не смешаны",
+  argentos.features.dragon && argentos.features.lk &&
+  !elanor.features.dragon && elanor.features.blood && elanor.features.gauntlets && elanor.features.preparedSpells &&
+  !argentos.features.preparedSpells && !elanor.features.lk && !argentos.features.blood &&
+  merrick.features.psionics && merrick.features.editableAbilities && !merrick.features.blood &&
+  !merrick.features.dragon && !merrick.features.lk && !merrick.features.preparedSpells &&
+  !elanor.features.psionics && !argentos.features.psionics && !elanor.features.editableAbilities && !argentos.features.editableAbilities);
+check("Меррик: вкладка «Псионика»", merrick.ui.featureTab.id === "psionics" && merrick.ui.featureTab.label === "Псионика");
 check("лимит настроек: Аргентос 3", argentos.attunementLimit === 3);
 check("лимит настроек: Эланор 5", elanor.attunementLimit === 5);
-check("версия задана у обоих профилей", !!argentos.appVersion && !!elanor.appVersion, `${argentos.appVersion}/${elanor.appVersion}`);
+check("лимит настроек: Меррик 3", merrick.attunementLimit === 3);
+check("версия задана у всех профилей", profiles.every((p) => !!p.appVersion), profiles.map((p) => p.appVersion).join("/"));
+check("версии профилей совпадают", new Set(profiles.map((p) => p.appVersion)).size === 1);
 
 // 3. Данные и каталоги профилей.
 for (const p of profiles) {
@@ -76,6 +99,8 @@ for (const p of profiles) {
   check(`${p.id}: index.html подключает wallet.js и sheet.js`, html.includes('src="wallet.js"') && html.includes('src="sheet.js"'));
   check(`${p.id}: index.html содержит профиль ${p.id}`, html.includes(`"id":"${p.id}"`));
   check(`${p.id}: в меню «Данные» есть версия приложения`, html.includes('id="appVersion"') && html.includes(`"appVersion":"${p.appVersion}"`));
+  check(`${p.id}: index.html содержит вкладку ${p.ui.featureTab.id}`,
+    html.includes(`data-tab="${p.ui.featureTab.id}"`) && html.includes(`id="tab-${p.ui.featureTab.id}"`));
   const sw = fs.readFileSync(path.join(out, "sw.js"), "utf8");
   check(`${p.id}: sw.js кэширует wallet.js`, sw.includes('"./wallet.js"'));
   check(`${p.id}: sw.js содержит app-id`, sw.includes(`const CACHE = "${p.id}-app-v1";`));
@@ -85,28 +110,28 @@ for (const p of profiles) {
   const wallet = fs.readFileSync(path.join(out, "wallet.js"), "utf8");
   check(`${p.id}: sheet.js содержит своё ядро`, sheet.includes(`window.APP_PROFILE`) && sheet.includes("window.SheetApp"));
   check(`${p.id}: wallet.js содержит своё ядро`, wallet.includes("window.APP_PROFILE") && wallet.includes("window.WalletApp"));
-  const expectedFeatures = [];
-  if (p.features.homebrew) expectedFeatures.push("features/homebrew.js");
-  if (p.features.dragon) expectedFeatures.push("features/dragon.js");
-  if (p.features.blood) expectedFeatures.push("features/blood.js");
-  if (p.features.gauntlets) expectedFeatures.push("features/gauntlets.js");
-  if (p.features.legacyMagic) expectedFeatures.push("features/legacy-magic.js");
-  for (const f of expectedFeatures) check(`${p.id}: подключена фича ${f}`, sheet.includes(`/* --- ${f} --- */`));
-  const otherProfile = profiles.find((x) => x.id !== p.id);
-  const foreignSheetFeatures = [];
-  if (otherProfile.features.dragon && !p.features.dragon) foreignSheetFeatures.push("features/dragon.js");
-  if (otherProfile.features.blood && !p.features.blood) foreignSheetFeatures.push("features/blood.js");
-  if (otherProfile.features.gauntlets && !p.features.gauntlets) foreignSheetFeatures.push("features/gauntlets.js");
-  if (otherProfile.features.legacyMagic && !p.features.legacyMagic) foreignSheetFeatures.push("features/legacy-magic.js");
-  for (const f of foreignSheetFeatures) check(`${p.id}: нет чужой фичи ${f}`, !sheet.includes(`/* --- ${f} --- */`));
-  if (otherProfile.features.lk && !p.features.lk) check(`${p.id}: нет чужой фичи features/lk.js`, !wallet.includes("/* --- features/lk.js --- */"));
-  if (otherProfile.features.legacyWallet && !p.features.legacyWallet) check(`${p.id}: нет чужой фичи features/legacy-wallet.js`, !wallet.includes("/* --- features/legacy-wallet.js --- */"));
+  for (const [flag, rel] of SHEET_FEATURES) {
+    if (p.features[flag]) {
+      check(`${p.id}: подключена фича ${rel}`, sheet.includes(`/* --- ${rel} --- */`));
+    } else {
+      check(`${p.id}: нет чужой фичи ${rel}`, !sheet.includes(`/* --- ${rel} --- */`));
+    }
+  }
+  for (const [flag, rel] of WALLET_FEATURES) {
+    if (p.features[flag]) {
+      check(`${p.id}: подключена фича ${rel}`, wallet.includes(`/* --- ${rel} --- */`));
+    } else {
+      check(`${p.id}: нет чужой фичи ${rel}`, !wallet.includes(`/* --- ${rel} --- */`));
+    }
+  }
 }
 
-// 5. Существующие проверки данных и механики.
+// 5. Проверки данных и механики профилей.
 const scripts = [
   ["tools/checks/check-homebrew.mjs", true],
   ["tools/checks/check-levels.mjs", true],
+  ["tools/checks/check-sheet-data-merrick.mjs", true],
+  ["tools/checks/check-merrick.mjs", true],
   ["tools/checks/check-sheet-data-argentos.mjs", fs.existsSync(path.join(root, "..", "..", "phb2014", "campaigns", "chronicles", "character", "character.json"))],
   ["tools/checks/check-sheet-data-elanor.mjs", fs.existsSync(path.join(root, "..", "..", "phb2024", "characters", "tiefling-wizard-bladesinger-lvl4.json"))]
 ];
@@ -116,7 +141,7 @@ for (const [script, available] of scripts) {
     execFileSync(process.execPath, [path.join(root, script)], { cwd: root, stdio: "pipe" });
     ok.push(script);
   } catch (e) {
-    problems.push(`${script}: ${String(e.stdout || e.stderr || e.message).trim().split("\n").slice(-4).join(" | ")}`);
+    problems.push(`${script}: ${String(e.stdout || e.stderr || e.message).trim().split("\n").slice(-6).join(" | ")}`);
   }
 }
 

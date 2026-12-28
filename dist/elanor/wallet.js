@@ -16,7 +16,11 @@
 
 
 function seedWallet(w){
-  const out = {id:w.id,name:w.name,role:w.role,coins:{mm:0,sm:0,zm:0}};
+  const coins = w && w.coins && typeof w.coins === "object" ? w.coins : {};
+  const out = {
+    id:w.id,name:w.name,role:w.role,
+    coins:{mm:coins.mm || 0,sm:coins.sm || 0,zm:coins.zm || 0}
+  };
   if (P.features.lk) out.lk = 0;
   return out;
 }

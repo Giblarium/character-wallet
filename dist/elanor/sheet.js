@@ -185,25 +185,6 @@ function renderBlood() {
     '<div class="card warn">' + esc(D.familiar.hook) + "</div>";
 }
 
-function renderPersonality() {
-  const el = document.getElementById("sheetPersonality");
-  if (!el) return;
-  const p = D.personality;
-  if (!p) { el.innerHTML = ""; return; }
-  const line = function (label, text) {
-    return '<div class="perline"><div class="perlabel">' + label + '</div>' +
-      '<div class="pertext">' + esc(text) + "</div></div>";
-  };
-  el.innerHTML = '<div class="card">' +
-    '<div class="eqtitle">Личность</div>' +
-    line("Манера", p.traits) +
-    line("Идеал", p.ideals) +
-    line("Привязанность", p.bonds) +
-    line("Слабость", p.flaws) +
-    '<div class="hint" style="margin-top:8px">' + esc(p.appearance) + "</div>" +
-  "</div>";
-}
-
 function spendBlood(n) {
   const blood = resById("blood");
   if (resAvail(blood) < n) { toastSafe("Не хватает пунктов крови"); return false; }
@@ -370,6 +351,9 @@ function gauntletsHandleAction(act, b) {
   if (P.features.homebrew) applyHomebrewFeature();
 
   let D = ROOT.levels[String(ROOT.current)];
+  let W = null;
+  let S = null;
+  let pendingAbilityScores = null;
   let byKey = {};
   function loadData() {
     byKey = {};
@@ -394,8 +378,30 @@ function gauntletsHandleAction(act, b) {
   function toastSafe(msg, kind) {
     if (typeof window.toast === "function") window.toast(msg, kind);
   }
+  function defaultAbilityScores() {
+    const lvl = ROOT.levels[String(ROOT.current)];
+    const out = {};
+    (lvl && lvl.abilities || []).forEach(function (a) { out[a.key] = a.score; });
+    return out;
+  }
+  function normalizeAbilityScores(raw) {
+    const defaults = defaultAbilityScores();
+    const out = {};
+    Object.keys(defaults).forEach(function (key) {
+      const v = raw && raw[key] != null ? int(raw[key], defaults[key]) : defaults[key];
+      out[key] = clamp(v, 1, 20);
+    });
+    return out;
+  }
+  function baseAbilityScore(key) {
+    if (P.features.editableAbilities) {
+      const scores = pendingAbilityScores || (W && W.abilityScores);
+      if (scores && typeof scores[key] === "number") return scores[key];
+    }
+    return byKey[key] ? byKey[key].score : 10;
+  }
   function scoreOf(key) {
-    const base = byKey[key] ? byKey[key].score : 10;
+    const base = baseAbilityScore(key);
     return P.features.gauntlets ? gauntletsScore(key, base) : base;
   }
   function saveBonus(key) {
@@ -416,14 +422,62 @@ function gauntletsHandleAction(act, b) {
     }
     return "https://next.dnd.su/equipment/";
   }
-  function acNow() { return S.mageArmor ? D.combat.acMageArmor : D.combat.ac; }
+  function acNow() {
+    if (D.combat.acBase != null) return D.combat.acBase + mod(scoreOf("dex"));
+    return S.mageArmor ? D.combat.acMageArmor : D.combat.ac;
+  }
+  function initiativeNow() {
+    if (D.combat.initiativeBase != null) return D.combat.initiativeBase + mod(scoreOf("dex"));
+    return D.combat.initiative;
+  }
+  function passivePerceptionNow() {
+    if (D.combat.passivePerceptionFromWis) {
+      const sk = (D.skills || []).filter(function (s) { return s.en === "perception"; })[0];
+      return 10 + mod(scoreOf("wis")) + (sk && sk.prof ? D.meta.pb : 0);
+    }
+    return D.combat.passivePerception;
+  }
+  function hpMaxNow() {
+    if (D.combat.hpBase != null && D.combat.hpPerLevel != null) {
+      const lvl = Math.max(1, int(D.meta.level, 1));
+      const con = mod(scoreOf("con"));
+      return Math.max(1, D.combat.hpBase + con + (lvl - 1) * (D.combat.hpPerLevel + con));
+    }
+    return D.combat.hpMax;
+  }
+  function damageFormula(a) {
+    let out = String(a.dmg || "");
+    if (a.dmgAbility) {
+      out = out.replace(/[+-]\d+$/, "");
+      const m = mod(scoreOf(a.dmgAbility));
+      out += (m >= 0 ? "+" : "-") + Math.abs(m);
+    }
+    return out;
+  }
+  function syncEditableAbilityDerived() {
+    if (!P.features.editableAbilities || !W || !W.sheets) return;
+    const activeD = D;
+    LEVELS.forEach(function (key) {
+      const sh = W.sheets[key];
+      if (!sh || !ROOT.levels[key]) return;
+      D = ROOT.levels[key];
+      sh.hp.max = hpMaxNow();
+      sh.hp.current = clamp(sh.hp.current, 0, sh.hp.max);
+    });
+    D = activeD;
+    if (S) {
+      S.hp.max = hpMaxNow();
+      S.hp.current = clamp(S.hp.current, 0, S.hp.max);
+    }
+  }
 
   /* ---------- состояние ---------- */
 
   function defSheetState() {
+    const hpMax = P.features.editableAbilities ? hpMaxNow() : D.combat.hpMax;
     const s = {
       v: 1,
-      hp: { current: D.combat.hpMax, max: D.combat.hpMax, temp: 0 },
+      hp: { current: hpMax, max: hpMax, temp: 0 },
       hitDice: { used: 0 },
       slots: {},
       res: {},
@@ -436,15 +490,17 @@ function gauntletsHandleAction(act, b) {
       diceMod: "0",
       diceMode: "normal"
     };
+    if (P.features.deathSaves) s.death = { succ: 0, fail: 0 };
     if (P.features.blood) bloodInitSheetState(s);
     if (P.features.dragon) dragonInitSheetState(s);
+    if (P.features.psionics) psionicsInitSheetState(s);
     if (P.features.preparedSpells) {
       s.prepared = defaultPreparedKeys();
       s.cantrips = defaultKnownCantripKeys();
     }
     if (P.features.attunement) s.attunement = (P.defaultAttunement || []).slice(0, P.attunementLimit || 3);
     if (P.features.perSheetCounters) s.counters = [];
-    D.spells.slots.forEach(function (sl) { s.slots[sl.level] = 0; });
+    ((D.spells && D.spells.slots) || []).forEach(function (sl) { s.slots[sl.level] = 0; });
     D.resources.forEach(function (r) { s.res[r.id] = 0; });
     return s;
   }
@@ -490,8 +546,15 @@ function gauntletsHandleAction(act, b) {
       diceMod: raw.diceMod != null ? String(raw.diceMod) : "0",
       diceMode: ["normal", "adv", "dis"].indexOf(raw.diceMode) >= 0 ? raw.diceMode : "normal"
     };
+    if (P.features.deathSaves) {
+      s.death = {
+        succ: clamp(int((raw.death || {}).succ, 0), 0, 3),
+        fail: clamp(int((raw.death || {}).fail, 0), 0, 3)
+      };
+    }
     if (P.features.blood) bloodNormalizeSheet(raw, s);
     if (P.features.dragon) dragonNormalizeSheet(raw, s);
+    if (P.features.psionics) psionicsNormalizeSheet(raw, s);
     if (P.features.preparedSpells) {
       s.prepared = normalizePreparedList(raw.prepared);
       s.cantrips = normalizeKnownCantrips(raw.cantrips);
@@ -509,12 +572,16 @@ function gauntletsHandleAction(act, b) {
     }
     if (P.features.perSheetCounters) s.counters = normalizeCounters(raw.counters);
 
-    D.spells.slots.forEach(function (sl) {
+    ((D.spells && D.spells.slots) || []).forEach(function (sl) {
       s.slots[sl.level] = clamp(int((raw.slots || {})[sl.level], 0), 0, sl.max);
     });
     D.resources.forEach(function (r) {
       s.res[r.id] = clamp(int((raw.res || {})[r.id], 0), 0, resMax(r));
     });
+    if (P.features.editableAbilities) {
+      s.hp.max = hpMaxNow();
+      s.hp.current = clamp(s.hp.current, 0, s.hp.max);
+    }
     return s;
   }
 
@@ -528,6 +595,7 @@ function gauntletsHandleAction(act, b) {
     };
     if (!P.features.perSheetCounters) store.counters = [];
     if (P.features.gauntlets) store.gauntlets = false;
+    if (P.features.editableAbilities) store.abilityScores = defaultAbilityScores();
     return store;
   }
 
@@ -535,10 +603,14 @@ function gauntletsHandleAction(act, b) {
   function normalizeStore(raw) {
     if (!raw || typeof raw !== "object") return normalizeStore(defStore());
 
-    if (raw.v === 2 && raw.sheets && typeof raw.sheets === "object") {
+    if (raw.sheets && typeof raw.sheets === "object") {
       const store = defStore();
       store.xp = Math.max(0, int(raw.xp, 0));
       if (P.features.gauntlets) store.gauntlets = !!raw.gauntlets;
+      if (P.features.editableAbilities) {
+        store.abilityScores = normalizeAbilityScores(raw.abilityScores);
+        pendingAbilityScores = store.abilityScores;
+      }
       store.xpLog = Array.isArray(raw.xpLog)
         ? raw.xpLog
             .filter(function (e) { return e && isFinite(Number(e.amount)); })
@@ -563,19 +635,23 @@ function gauntletsHandleAction(act, b) {
           store.counters = normalizeCounters(legacy);
         }
       }
-      LEVELS.forEach(function (level) {
-        if (!raw.sheets[level]) return;
-        const prev = D;
-        D = ROOT.levels[level];
-        store.sheets[level] = normalizeSheet(raw.sheets[level]);
-        D = prev;
-      });
-      if (!Object.keys(store.sheets).length) {
-        const cur = String(ROOT.current);
-        const prev = D;
-        D = ROOT.levels[cur];
-        store.sheets[cur] = defSheetState();
-        D = prev;
+      try {
+        LEVELS.forEach(function (level) {
+          if (!raw.sheets[level]) return;
+          const prev = D;
+          D = ROOT.levels[level];
+          store.sheets[level] = normalizeSheet(raw.sheets[level]);
+          D = prev;
+        });
+        if (!Object.keys(store.sheets).length) {
+          const cur = String(ROOT.current);
+          const prev = D;
+          D = ROOT.levels[cur];
+          store.sheets[cur] = defSheetState();
+          D = prev;
+        }
+      } finally {
+        pendingAbilityScores = null;
       }
       store.activeLevel = store.sheets[String(raw.activeLevel)]
         ? String(raw.activeLevel)
@@ -587,12 +663,20 @@ function gauntletsHandleAction(act, b) {
     const store = defStore();
     store.xp = Math.max(0, int(raw.xp, 0));
     if (P.features.gauntlets) store.gauntlets = !!raw.gauntlets;
+    if (P.features.editableAbilities) {
+      store.abilityScores = normalizeAbilityScores(raw.abilityScores);
+      pendingAbilityScores = store.abilityScores;
+    }
     store.xpLog = [];
     store.activeLevel = level;
     if (!P.features.perSheetCounters) store.counters = normalizeCounters(raw.counters);
     const prev = D;
     D = ROOT.levels[level];
-    store.sheets[level] = normalizeSheet(raw);
+    try {
+      store.sheets[level] = normalizeSheet(raw);
+    } finally {
+      pendingAbilityScores = null;
+    }
     D = prev;
     return store;
   }
@@ -615,10 +699,11 @@ function gauntletsHandleAction(act, b) {
     return normalizeStore(defStore());
   }
 
-  let W = loadStore();
-  let S = W.sheets[W.activeLevel];
+  W = loadStore();
+  S = W.sheets[W.activeLevel];
   D = ROOT.levels[W.activeLevel];
   loadData();
+  syncEditableAbilityDerived();
   if (P.features.legacySheetBackup) {
     try { localStorage.setItem(KEY, JSON.stringify(W)); } catch (e) {}
   }
@@ -637,6 +722,11 @@ function gauntletsHandleAction(act, b) {
   }
   function resetSheet() {
     S = defSheetState();
+    if (P.features.editableAbilities) {
+      S.hp.max = hpMaxNow();
+      S.hp.current = S.hp.max;
+    }
+    syncEditableAbilityDerived();
     W.sheets[W.activeLevel] = S;
     save();
     renderAll();
@@ -649,6 +739,7 @@ function gauntletsHandleAction(act, b) {
     S = W.sheets[W.activeLevel];
     D = ROOT.levels[W.activeLevel];
     loadData();
+    syncEditableAbilityDerived();
     save();
     renderAll();
   }
@@ -661,6 +752,7 @@ function gauntletsHandleAction(act, b) {
     W.activeLevel = key;
     if (!W.sheets[key]) W.sheets[key] = defSheetState();
     S = W.sheets[key];
+    syncEditableAbilityDerived();
     save();
     renderAll();
     return true;
@@ -888,14 +980,18 @@ function gauntletsHandleAction(act, b) {
       cards = [
         [S.hp.current + "/" + S.hp.max, "Хиты", "quickHp"],
         [acNow(), "КД", ""],
-        [fmt(D.combat.initiative), "Инициатива", ""],
+        [fmt(initiativeNow()), "Инициатива", ""],
         [D.combat.speed + " фт", "Скорость", ""],
         [D.combat.darkvision + " / " + D.combat.blindsight, "Тёмное / слепое, фт", ""],
-        [D.combat.passivePerception, "Пасс. Восприятие", ""],
-        [fmt(D.meta.pb), "Бонус мастерства", ""],
-        [D.spells.sources[0].dc + " / " + fmt(D.spells.sources[0].attack), "Волшебник · Инт", ""],
-        [D.spells.sources[1].dc + " / " + fmt(D.spells.sources[1].attack), "Вентру · Хар", ""]
+        [passivePerceptionNow(), "Пасс. Восприятие", ""],
+        [fmt(D.meta.pb), "Бонус мастерства", ""]
       ];
+      const sources = D.spells && Array.isArray(D.spells.sources) ? D.spells.sources : [];
+      sources.forEach(function (src) {
+        if (!src) return;
+        const label = src.name + (src.ability ? " · " + src.ability : "");
+        cards.push([src.dc + " / " + fmt(src.attack), label, ""]);
+      });
     }
     return cards.map(function (c) {
       return '<div class="qcard"><div class="qv' + (c[2] ? '" id="' + c[2] : "") + '">' +
@@ -957,16 +1053,25 @@ function gauntletsHandleAction(act, b) {
       '<div class="abilgrid">' + D.abilities.map(function (a) {
         const adv = (D.savesAdv || []).indexOf(a.key) >= 0;
         const score = scoreOf(a.key);
+        const baseScore = baseAbilityScore(a.key);
         const boosted = P.features.gauntlets && score !== a.score && a.key === "str";
+        const scoreHTML = P.features.editableAbilities
+          ? '<input class="abscore" type="number" min="1" max="20" step="1" inputmode="numeric" ' +
+            'data-ability-score="' + a.key + '" value="' + baseScore + '" aria-label="' +
+            esc(a.name) + ' — значение от 1 до 20">'
+          : '<div class="as">' + score + "</div>";
         return '<div class="abil card">' +
           '<div class="an">' + a.name + (boosted ? ' <span class="badge gold" title="Перчатки силы Огра">19</span>' : "") + "</div>" +
-          '<div class="as">' + score + "</div>" +
+          scoreHTML +
           '<div class="am">' + fmt(mod(score)) + "</div>" +
           '<button class="rollmini" data-act="save" data-key="' + a.key + '"' +
             (adv ? ' title="Преимущество"' : "") + ">Спас " +
             fmt(saveBonus(a.key)) + (adv ? " ⬢" : "") + "</button>" +
         "</div>";
       }).join("") + "</div>" +
+      (P.features.editableAbilities
+        ? '<div class="hint ability-hint">Характеристики — черновик до броска (по умолчанию 10). Введите итоговые значения от 1 до 20: модификаторы, спасброски, навыки, КД, инициатива, пассивное Восприятие, максимум хитов и атака/урон Психических клинков пересчитаются автоматически.</div>'
+        : "") +
       (P.features.gauntlets ? gauntletsToggleHTML() : "");
 
     const resistances = D.resistances || [];
@@ -1037,7 +1142,26 @@ function gauntletsHandleAction(act, b) {
     renderEquipment();
     renderCounters();
     renderXp();
-    if (P.features.blood) renderPersonality();
+    if (!P.features.perSheetCounters) renderPersonality();
+  }
+
+  function renderPersonality() {
+    const el = document.getElementById("sheetPersonality");
+    if (!el) return;
+    const p = D.personality;
+    if (!p) { el.innerHTML = ""; return; }
+    const line = function (label, text) {
+      return '<div class="perline"><div class="perlabel">' + label + '</div>' +
+        '<div class="pertext">' + esc(text) + "</div></div>";
+    };
+    el.innerHTML = '<div class="card">' +
+      '<div class="eqtitle">Личность</div>' +
+      line("Манера", p.traits) +
+      line("Идеал", p.ideals) +
+      line("Привязанность", p.bonds) +
+      line("Слабость", p.flaws) +
+      (p.appearance ? '<div class="hint" style="margin-top:8px">' + esc(p.appearance) + "</div>" : "") +
+    "</div>";
   }
 
   /* ---------- снаряжение из кошелька ---------- */
@@ -1240,14 +1364,15 @@ function gauntletsHandleAction(act, b) {
           ? (a.elementDmg ? drakeElement().dmg : (a.dmgType || ""))
           : (a.dmgType || "");
         const text = P.features.dragon ? drakeText(a.text) : a.text;
+        const dmg = a.dmgAbility ? damageFormula(a) : a.dmg;
         return '<div class="card atk">' +
           '<div class="atkhead"><b>' + esc(a.name) + '</b><span class="tag">' + esc(a.source) + "</span></div>" +
           '<div class="spelltext">' + esc(text) + "</div>" +
           '<div class="btnrow">' +
-            (a.dmg ? '<button class="btn small" data-act="atkDmg" data-dmg="' + a.dmg +
+            (dmg ? '<button class="btn small" data-act="atkDmg" data-dmg="' + dmg +
               '" data-type="' + esc(dmgType) + '" data-name="' + esc(a.name) + '">Урон ' +
-              a.dmg.replace("d", "к") + "</button>" : "") +
-            (a.heal ? '<button class="btn small" data-act="bloodHeal" data-heal="' + a.heal +
+              dmg.replace("d", "к") + "</button>" : "") +
+            (P.features.blood && a.heal ? '<button class="btn small" data-act="bloodHeal" data-heal="' + a.heal +
               '">Потратить кровь · ' + a.heal.replace("d", "к") + "</button>" : "") +
             (a.note ? '<span class="muted" style="align-self:center">' + esc(a.note) + "</span>" : "") +
           "</div>" +
@@ -1270,14 +1395,16 @@ function gauntletsHandleAction(act, b) {
             "<b>" + S.dragon.hp + " / " + S.dragon.max + "</b> " +
             '<button class="btn small" data-act="dragonOff">Вернуться</button></div>'
           : "")
-      : ((S.torpor
-          ? '<div class="card warn"><b>Торпор:</b> 1 ХП, Бессознательный. Выход — потратить пункт крови. ' +
-            '<button class="btn small" data-act="torporOff">Потратить кровь</button></div>'
-          : "") +
-        (S.sun
-          ? '<div class="card warn"><b>На солнце:</b> помеха на все Тесты к20; преимущество и помеха гасятся — бросается один к20. ' +
-            '<button class="btn small" data-act="sun">Уйти в тень</button></div>'
-          : ""));
+      : (P.features.blood
+          ? ((S.torpor
+              ? '<div class="card warn"><b>Торпор:</b> 1 ХП, Бессознательный. Выход — потратить пункт крови. ' +
+                '<button class="btn small" data-act="torporOff">Потратить кровь</button></div>'
+              : "") +
+            (S.sun
+              ? '<div class="card warn"><b>На солнце:</b> помеха на все Тесты к20; преимущество и помеха гасятся — бросается один к20. ' +
+                '<button class="btn small" data-act="sun">Уйти в тень</button></div>'
+              : ""))
+          : "");
 
     main.innerHTML =
       warnings +
@@ -1313,7 +1440,8 @@ function gauntletsHandleAction(act, b) {
         '<div class="hint">' + (isDragon
           ? "Длинный отдых возвращает " + Math.floor(D.combat.hitDice.total / 2) +
             " кости. Короткий отдых сам по себе ничего не восстанавливает — трать кости вручную."
-          : "Длинный отдых возвращает все кости хитов. Короткий сам по себе ничего не восстанавливает. На уровнях параллельного класса кость — Волшебника (к6).") + "</div>" +
+          : "Длинный отдых возвращает все кости хитов. Короткий сам по себе ничего не восстанавливает." +
+            (P.features.blood ? " На уровнях параллельного класса кость — Волшебника (к6)." : "")) + "</div>" +
       "</div>" +
 
       (P.features.deathSaves
@@ -1374,9 +1502,11 @@ function gauntletsHandleAction(act, b) {
 
     document.getElementById("combatAttacks").innerHTML = D.attacks.map(function (a) {
       const hit = a.hitAbility ? mod(scoreOf(a.hitAbility)) + D.meta.pb : a.hit;
+      const dmg = damageFormula(a);
       let note = a.note || "";
       if (a.hitAbility) {
-        note = note.replace(/Сила\s*[+−-]?\d+/, "Сила " + fmt(mod(scoreOf(a.hitAbility))));
+        const abName = byKey[a.hitAbility] ? byKey[a.hitAbility].name : a.hitAbility;
+        note = note.replace(new RegExp(abName + "\\s*[+−-]?\\d+"), abName + " " + fmt(mod(scoreOf(a.hitAbility))));
       }
       if (isDragon) {
         return '<div class="card atk">' +
@@ -1399,13 +1529,13 @@ function gauntletsHandleAction(act, b) {
       }
       return '<div class="card atk">' +
         '<div class="atkhead"><b>' + esc(a.name) + "</b>" +
-          '<span class="muted">' + fmt(hit) + " · " + a.dmg.replace("d", "к") + " " + esc(a.type) + "</span></div>" +
+          '<span class="muted">' + fmt(hit) + " · " + dmg.replace("d", "к") + " " + esc(a.type) + "</span></div>" +
         '<div class="btnrow">' +
           '<button class="btn small" data-act="atkHit" data-hit="' + hit +
             '" data-name="' + esc(a.name) + '">Атака ' + fmt(hit) + "</button>" +
-          '<button class="btn small" data-act="atkDmg" data-dmg="' + a.dmg +
+          '<button class="btn small" data-act="atkDmg" data-dmg="' + dmg +
             '" data-type="' + esc(a.type) + '" data-name="' + esc(a.name) + '">Урон ' +
-            a.dmg.replace("d", "к") + "</button>" +
+            dmg.replace("d", "к") + "</button>" +
         "</div>" +
         (a.note ? '<div class="hint">' + esc(note) + "</div>" : "") +
       "</div>";
@@ -1610,6 +1740,23 @@ function gauntletsHandleAction(act, b) {
     if (P.features.legacyMagic) { renderMagicLegacy(); return; }
     const top = document.getElementById("magicTop");
     if (!top) return;
+    const hasMagic = !!(D.spells && (
+      (Array.isArray(D.spells.sources) && D.spells.sources.length) ||
+      (Array.isArray(D.spells.slots) && D.spells.slots.length) ||
+      allSpells().length ||
+      (Array.isArray(D.spells.cantrips) && D.spells.cantrips.length)
+    ));
+    if (!hasMagic) {
+      top.innerHTML =
+        '<div class="card"><div class="spelltext">Заклинаний нет.</div>' +
+        '<div class="hint">Псионические способности — не заклинания: ячеек, компонентов и подготовки нет. Они вынесены на вкладку «' +
+          esc(P.ui.featureTab.label) + '».</div></div>';
+      const listEl = document.getElementById("magicList");
+      const extraEl = document.getElementById("magicExtra");
+      if (listEl) listEl.innerHTML = "";
+      if (extraEl) extraEl.innerHTML = "";
+      return;
+    }
     const prepared = preparedLevelCount();
     const limit = D.spells.preparedLimit || 0;
     top.innerHTML =
@@ -1763,11 +1910,13 @@ function gauntletsHandleAction(act, b) {
         chips = [
           ["КД", acNow()],
           ["ХП", S.hp.current + "/" + S.hp.max],
-          ["Иниц.", fmt(D.combat.initiative)],
-          ["Пасс.", D.combat.passivePerception],
-          ["Кровь", resAvail(blood) + "/" + resMax(blood)],
-          ["XP", W.xp.toLocaleString("ru-RU")]
+          ["Иниц.", fmt(initiativeNow())],
+          ["Пасс.", passivePerceptionNow()]
         ];
+        if (P.features.blood && blood) {
+          chips.push(["Кровь", resAvail(blood) + "/" + resMax(blood)]);
+        }
+        chips.push(["XP", W.xp.toLocaleString("ru-RU")]);
       }
       h.innerHTML = chips.map(function (c) {
         return '<span class="hchip"><b>' + c[1] + "</b> " + c[0] + "</span>";
@@ -1780,6 +1929,7 @@ function gauntletsHandleAction(act, b) {
   function renderFeatureTab() {
     if (P.features.dragon) renderDragon();
     if (P.features.blood) renderBlood();
+    if (P.features.psionics) renderPsionics();
   }
 
   function commit() {
@@ -1870,38 +2020,51 @@ function gauntletsHandleAction(act, b) {
 
   function resetResources(kind) {
     D.resources.forEach(function (r) {
-      if (r.reset === kind) S.res[r.id] = 0;
+      const used = S.res[r.id] || 0;
+      if (kind === "short") {
+        if (r.shortRecover != null && isFinite(Number(r.shortRecover))) {
+          S.res[r.id] = Math.max(0, used - Math.max(0, int(r.shortRecover, 0)));
+        } else if (r.reset === "short") {
+          S.res[r.id] = 0;
+        }
+      } else if (kind === "long") {
+        if (r.reset === "short" || r.reset === "long") S.res[r.id] = 0;
+      } else if (r.reset === kind) {
+        S.res[r.id] = 0;
+      }
     });
   }
 
   function longRest() {
     if (P.features.dragon) { dragonLongRest(); return; }
-    const blood = resById("blood");
-    if (resAvail(blood) <= 0) {
+    const blood = P.features.blood ? resById("blood") : null;
+    if (blood && resAvail(blood) <= 0) {
       toastSafe("Нет пунктов крови: отдых не даёт пользы");
       return;
     }
     S.hp.current = S.hp.max;
     S.hp.temp = 0;
     S.hitDice.used = 0;
-    D.spells.slots.forEach(function (sl) { S.slots[sl.level] = 0; });
-    resetResources("short");
+    ((D.spells && D.spells.slots) || []).forEach(function (sl) { S.slots[sl.level] = 0; });
     resetResources("long");
     S.concentration = "";
     S.exhaustion = Math.max(0, S.exhaustion - 1);
-    S.hunterGaze = false;
-    S.gazeHunger = false;
-    pushLog("Длинный отдых: хиты, ячейки и ресурсы восстановлены (кроме крови и костей кормления)");
+    if (P.features.deathSaves && S.death) S.death = { succ: 0, fail: 0 };
+    if (P.features.blood) {
+      S.hunterGaze = false;
+      S.gazeHunger = false;
+    }
+    pushLog(P.features.blood
+      ? "Длинный отдых: хиты, ячейки и ресурсы восстановлены (кроме крови и костей кормления)"
+      : "Длинный отдых: хиты, ячейки и ресурсы восстановлены");
     commit();
     toastSafe("Длинный отдых завершён");
   }
 
   function shortRest() {
-    if (P.features.blood) {
-      resetResources("short");
-      pushLog("Короткий отдых: восстановлены ресурсы короткого отдыха");
-      commit();
-    }
+    resetResources("short");
+    pushLog("Короткий отдых: восстановлены ресурсы короткого отдыха");
+    commit();
     toastSafe("Короткий отдых: потрать кости хитов, если нужно");
   }
 
@@ -1965,6 +2128,8 @@ function gauntletsHandleAction(act, b) {
       /* особенность профиля обработана в фиче dragon.js */
     } else if (P.features.blood && bloodHandleAction(act, b)) {
       /* особенность профиля обработана в фиче blood.js */
+    } else if (P.features.psionics && psionicsHandleAction(act, b)) {
+      /* особенность профиля обработана в фиче psionics.js */
     } else if (act === "exh") {
       S.exhaustion = clamp(S.exhaustion + int(b.dataset.d, 0), 0, 6);
       if (P.features.blood && S.exhaustion >= 6) {
@@ -2123,6 +2288,22 @@ function gauntletsHandleAction(act, b) {
   });
 
   document.addEventListener("change", function (e) {
+    const abilityKey = e.target.dataset && e.target.dataset.abilityScore;
+    if (P.features.editableAbilities && abilityKey) {
+      const current = baseAbilityScore(abilityKey);
+      const value = clamp(int(e.target.value, current), 1, 20);
+      if (!W.abilityScores) W.abilityScores = normalizeAbilityScores(null);
+      W.abilityScores[abilityKey] = value;
+      e.target.value = value;
+      syncEditableAbilityDerived();
+      save();
+      renderAll();
+      if (window.WalletApp && typeof window.WalletApp.refreshWeight === "function") {
+        window.WalletApp.refreshWeight();
+      }
+      toastSafe("Характеристика " + (byKey[abilityKey] ? byKey[abilityKey].name : abilityKey) + ": " + value);
+      return;
+    }
     if (applyCounterField(e.target)) { renderCounters(); return; }
     const att = e.target.dataset && e.target.dataset.attune;
     if (P.features.attunement && att != null) {
@@ -2133,6 +2314,10 @@ function gauntletsHandleAction(act, b) {
     }
     const f = e.target.dataset && e.target.dataset.sfield;
     if (!f) return;
+    if (P.features.psionics && psionicsHandleFieldChange(f, e.target)) {
+      commit();
+      return;
+    }
     if (f === "hpCurrent") {
       if (P.features.dragon && S.dragon.active) {
         S.dragon.hp = clamp(int(e.target.value, 0), 0, S.dragon.max);
@@ -2176,7 +2361,7 @@ function gauntletsHandleAction(act, b) {
   function buildExportPayload() {
     const wallet = window.WalletApp ? window.WalletApp.getState() : null;
     if (P.features.legacyExport) {
-      return {
+      const legacyPayload = {
         app: P.exportApp,
         version: P.exportVersion,
         v: 2,
@@ -2188,6 +2373,8 @@ function gauntletsHandleAction(act, b) {
         sheets: W.sheets,
         sheet: S
       };
+      if (P.features.editableAbilities) legacyPayload.abilityScores = Object.assign({}, W.abilityScores);
+      return legacyPayload;
     }
     const payload = {
       app: P.exportApp,
@@ -2200,6 +2387,7 @@ function gauntletsHandleAction(act, b) {
       sheets: W.sheets
     };
     if (P.features.gauntlets) payload.gauntlets = !!W.gauntlets;
+    if (P.features.editableAbilities) payload.abilityScores = Object.assign({}, W.abilityScores);
     return payload;
   }
 
@@ -2232,12 +2420,17 @@ function gauntletsHandleAction(act, b) {
           S = W.sheets[W.activeLevel];
           D = ROOT.levels[W.activeLevel];
           loadData();
+          syncEditableAbilityDerived();
           save();
           imported = true;
         } else if (parsed && parsed.sheet) {
+          if (P.features.editableAbilities && parsed.abilityScores) {
+            W.abilityScores = normalizeAbilityScores(parsed.abilityScores);
+          }
           S = normalizeSheet(parsed.sheet);
           W.sheets[W.activeLevel] = S;
           if (parsed.xp != null) W.xp = Math.max(0, int(parsed.xp, 0));
+          syncEditableAbilityDerived();
           save();
           imported = true;
         }
@@ -2307,6 +2500,7 @@ function gauntletsHandleAction(act, b) {
       sheets: W.sheets
     };
     if (P.features.gauntlets) payload.gauntlets = !!W.gauntlets;
+    if (P.features.editableAbilities) payload.abilityScores = Object.assign({}, W.abilityScores);
     return payload;
   }
   async function buildShareLink() {
@@ -2401,9 +2595,13 @@ function gauntletsHandleAction(act, b) {
         setStoreState(payload);
       }
     } else if (payload.sheet) {
+      if (P.features.editableAbilities && payload.abilityScores) {
+        W.abilityScores = normalizeAbilityScores(payload.abilityScores);
+      }
       S = normalizeSheet(payload.sheet);
       W.sheets[W.activeLevel] = S;
       if (payload.xp != null) W.xp = Math.max(0, int(payload.xp, 0));
+      syncEditableAbilityDerived();
       save();
       renderAll();
     }
@@ -2452,6 +2650,7 @@ function gauntletsHandleAction(act, b) {
     S = W.sheets[W.activeLevel];
     D = ROOT.levels[W.activeLevel];
     loadData();
+    syncEditableAbilityDerived();
     save();
     renderAll();
     if (done) done();
@@ -2472,6 +2671,8 @@ function gauntletsHandleAction(act, b) {
     resetAll: resetAll,
     shareLink: shareLink,
     buildShareLink: buildShareLink,
+    getExportPayload: buildExportPayload,
+    getSharePayload: buildSharePayload,
     refreshEquipment: renderEquipment,
     getAbilityScore: scoreOf
   };

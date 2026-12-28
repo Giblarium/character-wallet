@@ -147,25 +147,6 @@ function renderBlood() {
     '<div class="card warn">' + esc(D.familiar.hook) + "</div>";
 }
 
-function renderPersonality() {
-  const el = document.getElementById("sheetPersonality");
-  if (!el) return;
-  const p = D.personality;
-  if (!p) { el.innerHTML = ""; return; }
-  const line = function (label, text) {
-    return '<div class="perline"><div class="perlabel">' + label + '</div>' +
-      '<div class="pertext">' + esc(text) + "</div></div>";
-  };
-  el.innerHTML = '<div class="card">' +
-    '<div class="eqtitle">Личность</div>' +
-    line("Манера", p.traits) +
-    line("Идеал", p.ideals) +
-    line("Привязанность", p.bonds) +
-    line("Слабость", p.flaws) +
-    '<div class="hint" style="margin-top:8px">' + esc(p.appearance) + "</div>" +
-  "</div>";
-}
-
 function spendBlood(n) {
   const blood = resById("blood");
   if (resAvail(blood) < n) { toastSafe("Не хватает пунктов крови"); return false; }

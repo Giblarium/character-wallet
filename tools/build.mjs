@@ -1,4 +1,4 @@
-// Сборка двух PWA из общего ядра и профилей.
+// Сборка PWA из общего ядра и профилей.
 // node tools/build.mjs [--check]
 import fs from "node:fs";
 import path from "node:path";
@@ -6,19 +6,21 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import argentos from "../src/profiles/argentos/profile.mjs";
 import elanor from "../src/profiles/elanor/profile.mjs";
+import merrick from "../src/profiles/merrick/profile.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const srcDir = path.join(root, "src");
 const distDir = path.join(root, "dist");
 const checkOnly = process.argv.includes("--check");
-const profiles = [argentos, elanor];
+const profiles = [argentos, elanor, merrick];
 
 const SHEET_FEATURES = [
   ["homebrew", "features/homebrew.js"],
   ["dragon", "features/dragon.js"],
   ["blood", "features/blood.js"],
   ["gauntlets", "features/gauntlets.js"],
-  ["legacyMagic", "features/legacy-magic.js"]
+  ["legacyMagic", "features/legacy-magic.js"],
+  ["psionics", "features/psionics.js"]
 ];
 const WALLET_FEATURES = [
   ["lk", "features/lk.js"],
@@ -150,7 +152,7 @@ if (checkOnly) {
       for (const p of problems) console.error("  - " + p);
       process.exit(1);
     }
-    console.log("dist/ актуален для обоих профилей.");
+    console.log("dist/ актуален для всех профилей.");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
