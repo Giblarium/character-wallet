@@ -553,6 +553,11 @@ function psionicsHandleFieldChange(f, el) {
       W.sheets[W.activeLevel] = S;
       localStorage.setItem(KEY, JSON.stringify(W));
     } catch (e) {}
+    try {
+      if (typeof window.dispatchEvent === "function" && typeof window.CustomEvent === "function") {
+        window.dispatchEvent(new window.CustomEvent(P.id + ":sheet-changed"));
+      }
+    } catch (e) {}
   }
   function setSheetState(next) {
     S = normalizeSheet(next);

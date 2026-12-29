@@ -7,6 +7,7 @@ const ASSETS = [
   "./sheet-data.js",
   "./wallet.js",
   "./sheet.js",
+  "./sync.js",
 {{#if features.preparedSpells}}
   "./cantrips-data.js",
 {{/if}}
@@ -33,6 +34,10 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
+  try {
+    const url = new URL(req.url);
+    if (url.origin === self.location.origin && url.pathname.startsWith("/api/")) return;
+  } catch (err) {}
   e.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;

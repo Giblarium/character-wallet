@@ -86,6 +86,7 @@ function buildProfile(profile, outRoot) {
   fs.writeFileSync(path.join(outDir, "index.html"), html, "utf8");
 
   fs.copyFileSync(path.join(srcDir, "core", "sheet.css"), path.join(outDir, "sheet.css"));
+  fs.copyFileSync(path.join(srcDir, "core", "sync.js"), path.join(outDir, "sync.js"));
   for (const file of ["items-data.js", "cantrips-data.js", "sheet-data.js", "manifest.webmanifest", "portrait.webp", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
     const srcFile = path.join(profileDir, file);
     if (!fs.existsSync(srcFile)) continue;

@@ -18,6 +18,7 @@ src/
     sheet.css           стили листа и боя
     wallet.js           кошелёк, ценности, журнал операций
     sheet.js            лист, опыт, бой, магия, экспорт/импорт
+    sync.js             синхронизация с API VPS (офлайн-копия + ревизии)
     sw.js               service worker
   features/             подключаемые особенности профилей
     dragon.js           Аргентос: Фроствинг, драконьи формы, дыхание
@@ -37,6 +38,12 @@ tools/
   check.mjs             проверки репозитория и собранных приложений
   build-cantrips.mjs    генерация cantrips-data.js из phb2024/spells/md
   checks/               проверки данных и механики
+server/
+  wallet_api.py         API синхронизации: публичное чтение, запись по токену, SQLite
+  test_wallet_api.py    тесты API на временной SQLite
+  character-wallet-sync.service  systemd-юнит API
+  character-wallet-backup.sh     ежедневный .backup SQLite
+  nginx-wallet-api.locations.conf пример location для nginx
 dist/
   argentos/             собранное приложение для /chronicles/sheet/
   elanor/               собранное приложение для /guild-life/elanor/sheet/
@@ -47,7 +54,7 @@ dist/
 
 ## Версия приложения
 
-Версия задаётся в `src/core/version.mjs` (`APP_VERSION`) и показывается в меню «Данные» всех профилей. Текущая версия — **0.26.0**. При изменениях приложения поднимать минорную версию (`0.26.0 → 0.27.0`); третий компонент — только для исправлений без новых возможностей.
+Версия задаётся в `src/core/version.mjs` (`APP_VERSION`) и показывается в меню «Данные» всех профилей. Текущая версия — **0.27.0**. При изменениях приложения поднимать минорную версию (`0.27.0 → 0.28.0`); третий компонент — только для исправлений без новых возможностей.
 
 ## Команды
 
@@ -57,7 +64,14 @@ node tools/build.mjs --check # проверить, что dist/ соответс
 node tools/check.mjs        # сборка + профили + данные + проверки механики
 ```
 
-Проверки `tools/checks/check-sheet-data-*.mjs` сверяют данные листов с файлами персонажей соседних проектов (`phb2014`, `phb2024`); если этих каталогов рядом нет, `tools/check.mjs` их пропускает. `check-sheet-data-merrick.mjs` проверяет статические данные Меррика без внешних файлов, `check-merrick.mjs` — загрузку без крови/заклинаний, отдых и `shortRecover`, псионику и ввод характеристик с пересчётом производных, сохранением, экспортом и ссылкой. `check-levels.mjs` и `check-homebrew.mjs` по-прежнему проверяют Эланор.
+Проверки `tools/checks/check-sheet-data-*.mjs` сверяют данные листов с файлами персонажей соседних проектов (`phb2014`, `phb2024`); если этих каталогов рядом нет, `tools/check.mjs` их пропускает. `check-sheet-data-merrick.mjs` проверяет статические данные Меррика без внешних файлов, `check-merrick.mjs` — загрузку без крови/заклинаний, отдых и `shortRecover`, псионику и ввод характеристик с пересчётом производных, сохранением, экспортом и ссылкой. `check-ui.mjs` проверяет UI-порядок и Аргентоса, `check-sync.mjs` — клиентскую синхронизацию с mock API, `server/test_wallet_api.py` — серверный API на временной SQLite. `check-levels.mjs` и `check-homebrew.mjs` по-прежнему проверяют Эланор.
+
+## Общие изменения 0.27.0
+
+- Добавлена синхронизация с сервером VPS: публичное чтение `GET /api/wallet/v1/characters/<profile>`, запись `PUT` с Bearer-токеном профиля (`src/core/sync.js`, панель в «Данные», отдельный `localStorage`-ключ `<profile>-sync-v1`).
+- `localStorage` остаётся офлайн-копией; при расхождении ревизий предлагается выбор «оставить сервер / загрузить локальное / скачать локальный экспорт», изменения в офлайне помечаются `dirty` и отправляются при возврате сети.
+- Service worker не кэширует `/api/`.
+- Серверная часть — `server/wallet_api.py` (Python stdlib + SQLite), `server/character-wallet-sync.service`, `server/character-wallet-backup.sh`, пример nginx-маршрута и тесты `server/test_wallet_api.py`. Токены хранятся только в `/etc/character-wallet/` на VPS.
 
 ## Общие изменения 0.26.0
 

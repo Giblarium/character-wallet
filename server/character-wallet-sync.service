@@ -1,0 +1,21 @@
+[Unit]
+Description=Character Wallet Sync API
+After=network.target
+
+[Service]
+Type=simple
+User=wallet
+Group=wallet
+EnvironmentFile=/etc/character-wallet/sync.env
+ExecStart=/usr/bin/python3 /opt/character-wallet-sync/wallet_api.py
+Restart=on-failure
+RestartSec=3
+MemoryMax=128M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/character-wallet
+
+[Install]
+WantedBy=multi-user.target

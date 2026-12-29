@@ -98,17 +98,23 @@ for (const p of profiles) {
   const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
   check(`${p.id}: в index.html нет нераскрытых токенов`, !/\{\{[#/>]?/.test(html));
   check(`${p.id}: index.html подключает wallet.js и sheet.js`, html.includes('src="wallet.js"') && html.includes('src="sheet.js"'));
+  check(`${p.id}: index.html подключает sync.js`, html.includes('src="sync.js"'));
+  check(`${p.id}: в index.html есть панель синхронизации`, html.includes('id="syncPanel"'));
   check(`${p.id}: index.html содержит профиль ${p.id}`, html.includes(`"id":"${p.id}"`));
   check(`${p.id}: в меню «Данные» есть версия приложения`, html.includes('id="appVersion"') && html.includes(`"appVersion":"${p.appVersion}"`));
   check(`${p.id}: index.html содержит вкладку ${p.ui.featureTab.id}`,
     html.includes(`data-tab="${p.ui.featureTab.id}"`) && html.includes(`id="tab-${p.ui.featureTab.id}"`));
   const sw = fs.readFileSync(path.join(out, "sw.js"), "utf8");
   check(`${p.id}: sw.js кэширует wallet.js`, sw.includes('"./wallet.js"'));
+  check(`${p.id}: sw.js кэширует sync.js`, sw.includes('"./sync.js"'));
+  check(`${p.id}: sw.js не кэширует /api/`, sw.includes('url.pathname.startsWith("/api/")'));
   check(`${p.id}: sw.js содержит app-id`, sw.includes(`const CACHE = "${p.id}-app-v1";`));
   check(`${p.id}: sw.js ${p.features.preparedSpells ? "кэширует" : "не кэширует"} cantrips-data.js`,
     sw.includes('"./cantrips-data.js"') === !!p.features.preparedSpells);
   const sheet = fs.readFileSync(path.join(out, "sheet.js"), "utf8");
   const wallet = fs.readFileSync(path.join(out, "wallet.js"), "utf8");
+  const sync = fs.readFileSync(path.join(out, "sync.js"), "utf8");
+  check(`${p.id}: sync.js содержит клиент синхронизации`, sync.includes("window.SheetSync") && sync.includes("/characters/"));
   check(`${p.id}: sheet.js содержит своё ядро`, sheet.includes(`window.APP_PROFILE`) && sheet.includes("window.SheetApp"));
   check(`${p.id}: wallet.js содержит своё ядро`, wallet.includes("window.APP_PROFILE") && wallet.includes("window.WalletApp"));
   for (const [flag, rel] of SHEET_FEATURES) {
@@ -134,6 +140,7 @@ const scripts = [
   ["tools/checks/check-sheet-data-merrick.mjs", true],
   ["tools/checks/check-merrick.mjs", true],
   ["tools/checks/check-ui.mjs", true],
+  ["tools/checks/check-sync.mjs", true],
   ["tools/checks/check-sheet-data-argentos.mjs", fs.existsSync(path.join(root, "..", "..", "phb2014", "campaigns", "chronicles", "character", "character.json"))],
   ["tools/checks/check-sheet-data-elanor.mjs", fs.existsSync(path.join(root, "..", "..", "phb2024", "characters", "tiefling-wizard-bladesinger-lvl4.json"))]
 ];
@@ -145,6 +152,15 @@ for (const [script, available] of scripts) {
   } catch (e) {
     problems.push(`${script}: ${String(e.stdout || e.stderr || e.message).trim().split("\n").slice(-6).join(" | ")}`);
   }
+}
+
+// 6. Серверный API синхронизации (stdlib Python).
+try {
+  const py = process.platform === "win32" ? "python" : "python3";
+  execFileSync(py, [path.join(root, "server", "test_wallet_api.py")], { cwd: root, stdio: "pipe" });
+  ok.push("server/test_wallet_api.py");
+} catch (e) {
+  problems.push("server/test_wallet_api.py: " + String(e.stdout || e.stderr || e.message).trim().split("\n").slice(-6).join(" | "));
 }
 
 if (problems.length) {
