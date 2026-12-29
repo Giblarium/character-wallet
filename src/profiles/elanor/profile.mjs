@@ -38,6 +38,7 @@ export default {
     preparedSpells: true,
     attunement: true,
     deathSaves: false,
+    xp: true,
     perSheetCounters: false,
     legacyMagic: false,
     legacyWallet: false,

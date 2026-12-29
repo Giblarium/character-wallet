@@ -365,6 +365,15 @@ function dragonHandleFieldChange(f, el) {
 /* --- features/legacy-magic.js --- */
 /* Фича профиля «Аргентос»: магия редакции 2014 (один источник, заговоры и дары). */
 
+function legacyCantripList() {
+  if (Array.isArray(D.spells.cantrips) && D.spells.cantrips.length) return D.spells.cantrips;
+  return D.spells.cantrip ? [D.spells.cantrip] : [];
+}
+
+function legacyCantripAt(i) {
+  return legacyCantripList()[-i - 1] || null;
+}
+
 function renderMagicLegacy() {
   const top = document.getElementById("magicTop");
   if (!top) return;
@@ -394,9 +403,11 @@ function renderMagicLegacy() {
       (avail ? "" : " disabled") + ">Ячейка " + lvl + " · " + avail + "/" + slot.max + "</button>";
   };
 
-  document.getElementById("magicList").innerHTML = D.spells.list.map(function (sp, i) {
+  const spellCard = function (sp, i, kind) {
     const buttons = [];
-    if (sp.level === 0) {
+    if (kind === "cantrip") {
+      buttons.push('<button class="btn small" data-act="cast" data-i="' + i + '">Сотворить</button>');
+    } else if (sp.level === 0) {
       buttons.push('<button class="btn small" data-act="cast" data-i="' + i + '">Сотворить</button>');
     } else {
       buttons.push(slotBtn(i, sp.level));
@@ -412,7 +423,7 @@ function renderMagicLegacy() {
     return '<div class="card spell">' +
       '<div class="spellhead"><b>' + esc(sp.name) + '</b><span class="tag">' +
         (sp.level === 0 ? "заговор" : sp.level + " круг") + "</span></div>" +
-      '<div class="tags">' + sp.tags.map(function (t) {
+      '<div class="tags">' + (sp.tags || []).map(function (t) {
         return '<span class="chip">' + esc(t) + "</span>";
       }).join("") + "</div>" +
       '<div class="hint"' + (/зм/.test(sp.components || "") ? ' style="color:var(--gold)"' : "") +
@@ -420,30 +431,41 @@ function renderMagicLegacy() {
       '<div class="spelltext">' + esc(sp.text) + "</div>" +
       '<div class="btnrow">' + buttons.join("") + "</div>" +
     "</div>";
-  }).join("");
+  };
+
+  const cantrips = legacyCantripList();
+  let magicHTML = "";
+  if (cantrips.length) {
+    magicHTML += '<h2 class="srcgroup">Заговоры · ' + cantrips.length + "</h2>" +
+      cantrips.map(function (c, ci) { return spellCard(c, -1 - ci, "cantrip"); }).join("");
+  }
+
+  /* Уровневые заклинания — по кругам; заклинания черт с бесплатным кастом
+     остаются в общем порядке своего круга. */
+  const entries = sortSpellEntries(D.spells.list.map(function (sp, i) {
+    return { sp: sp, i: i };
+  }).filter(function (o) { return Number(o.sp.level) > 0; }));
+  if (entries.length) {
+    magicHTML += '<h2 class="srcgroup">Заклинания · ' + entries.length + "</h2>" +
+      entries.map(function (o) { return spellCard(o.sp, o.i, "leveled"); }).join("");
+  }
+  document.getElementById("magicList").innerHTML = magicHTML ||
+    '<div class="hint">Заклинаний нет.</div>';
 
   const gift = function (id) {
     const r = resById(id);
+    if (!r) return "";
     return '<div class="reshead" style="margin-top:8px"><b>' + esc(r.name) + '</b><span class="muted">' +
       resAvail(r) + "/" + resMax(r) + "</span></div>" +
       pipsHTML(S.res[r.id] || 0, resMax(r), "res", 'data-id="' + r.id + '"') +
       '<div class="hint">' + esc(r.hint) + "</div>";
   };
-  const c = D.spells.cantrip;
   document.getElementById("magicExtra").innerHTML =
-    '<div class="card spell">' +
-      '<div class="spellhead"><b>' + esc(c.name) + '</b><span class="tag">заговор</span></div>' +
-      '<div class="hint"' + (/зм/.test(c.components || "") ? ' style="color:var(--gold)"' : "") +
-        '>Компоненты: ' + esc(c.components || "—") + "</div>" +
-      '<div class="spelltext">' + esc(c.text) + "</div>" +
-      (c.link ? '<div class="btnrow"><a class="btn small push" href="' + esc(c.link) +
-        '" target="_blank" rel="noopener">dnd.su ↗</a></div>' : "") +
-    "</div>" +
     '<div class="card"><b>Дары следопыта</b>' + gift("speakAnimals") + gift("beastSense") + "</div>";
 }
 
 function castSpellLegacy(i, free, slotLevel) {
-  const sp = D.spells.list[i];
+  const sp = i < 0 ? legacyCantripAt(i) : D.spells.list[i];
   if (!sp) return;
   if (free) {
     const r = resById(sp.free || "featHeal");
@@ -609,7 +631,7 @@ function castSpellLegacy(i, free, slotLevel) {
       conditions: [],
       concentration: "",
       exhaustion: 0,
-      inspiration: false,
+      inspiration: 0,
       notes: "",
       log: [],
       diceMod: "0",
@@ -646,6 +668,12 @@ function castSpellLegacy(i, free, slotLevel) {
       });
   }
 
+  function normalizeInspiration(v) {
+    if (typeof v === "boolean") return v ? 1 : 0;
+    if (v == null || v === "") return 0;
+    return clamp(int(v, 0), 0, 99);
+  }
+
   function normalizeSheet(raw) {
     const d = defSheetState();
     raw = raw && typeof raw === "object" ? raw : {};
@@ -665,7 +693,7 @@ function castSpellLegacy(i, free, slotLevel) {
         : [],
       concentration: typeof raw.concentration === "string" ? raw.concentration : "",
       exhaustion: clamp(int(raw.exhaustion, 0), 0, 6),
-      inspiration: !!raw.inspiration,
+      inspiration: normalizeInspiration(raw.inspiration),
       notes: typeof raw.notes === "string" ? raw.notes : "",
       log: Array.isArray(raw.log) ? raw.log.slice(0, 40) : [],
       diceMod: raw.diceMod != null ? String(raw.diceMod) : "0",
@@ -968,6 +996,7 @@ function castSpellLegacy(i, free, slotLevel) {
   function renderXp() {
     const el = document.getElementById("sheetXp");
     if (!el) return;
+    if (!P.features.xp) { el.innerHTML = ""; return; }
     const level = D.meta.level;
     const earnedLevel = xpLevelOf(W.xp);
     const next = xpNextThreshold(level);
@@ -1569,11 +1598,15 @@ function castSpellLegacy(i, free, slotLevel) {
             (P.features.blood ? " На уровнях параллельного класса кость — Волшебника (к6)." : "")) + "</div>" +
       "</div>" +
 
-      (P.features.deathSaves
+      (P.features.deathSaves && S.hp.current <= 0
         ? '<div class="card">' +
-            '<div class="reshead"><b>Спасброски от смерти</b><span class="muted">успехи / провалы</span></div>' +
-            '<div class="deathrow"><span>Успехи</span>' + pipsHTML(3 - S.death.succ, 3, "death", 'data-kind="succ"') + "</div>" +
-            '<div class="deathrow"><span>Провалы</span>' + pipsHTML(3 - S.death.fail, 3, "death", 'data-kind="fail"') + "</div>" +
+            '<div class="reshead"><b>Спасброски от смерти</b><span class="muted">провалы / успехи</span></div>' +
+            '<div class="deathrow">' +
+              '<div class="deathside"><span class="deathlabel">Провалы</span>' +
+                pipsHTML(3 - S.death.fail, 3, "death", 'data-kind="fail"') + "</div>" +
+              '<div class="deathside"><span class="deathlabel">Успехи</span>' +
+                pipsHTML(3 - S.death.succ, 3, "death", 'data-kind="succ"') + "</div>" +
+            "</div>" +
           "</div>"
         : "") +
 
@@ -1583,8 +1616,11 @@ function castSpellLegacy(i, free, slotLevel) {
         '<div class="btnrow">' +
           '<button class="btn small" data-act="exh" data-d="-1">Истощение −1</button>' +
           '<button class="btn small" data-act="exh" data-d="1">Истощение +1</button>' +
-          '<button class="btn small' + (S.inspiration ? " primary" : "") + '" data-act="insp">' +
-            (S.inspiration ? "Вдохновение есть" : "Вдохновения нет") + "</button>" +
+        "</div>" +
+        '<div class="inline insprow"><span>Вдохновение</span>' +
+          '<button class="btn small" data-act="insp" data-d="-1"' + (S.inspiration ? "" : " disabled") + '>−1</button>' +
+          '<b class="inspval">' + S.inspiration + "</b>" +
+          '<button class="btn small" data-act="insp" data-d="1">+1</button>' +
         "</div>" +
         (P.features.blood
           ? '<div class="btnrow">' +
@@ -1861,6 +1897,15 @@ function castSpellLegacy(i, free, slotLevel) {
   /* Заклинания, на спасброски от которых действует «Взгляд хищника» (хоумбру 5 ур.). */
   const GAZE_SPELLS = ["Приказ", "Очарование личности", "Очарование монстра"];
 
+  /* Общий порядок показа заклинаний: сначала заговоры (круг 0), затем по кругам;
+     внутри круга сохраняется исходный порядок данных. Используется и современным
+     рендером, и legacy-рендером Аргентоса. */
+  function sortSpellEntries(entries) {
+    return entries.slice().sort(function (a, b) {
+      return (Number(a.sp.level) || 0) - (Number(b.sp.level) || 0) || a.i - b.i;
+    });
+  }
+
   function renderMagic() {
     if (P.features.legacyMagic) { renderMagicLegacy(); return; }
     const top = document.getElementById("magicTop");
@@ -1994,15 +2039,12 @@ function castSpellLegacy(i, free, slotLevel) {
     }
 
     const indexed = allSpells().map(function (sp, i) { return { sp: sp, i: i }; });
-    const byLevel = function (a, b) {
-      return (Number(a.sp.level) || 0) - (Number(b.sp.level) || 0) || a.i - b.i;
-    };
-    const preparedList = indexed.filter(function (o) {
+    const preparedList = sortSpellEntries(indexed.filter(function (o) {
       return o.sp.source !== "wizard" || isPrepared(o.sp);
-    }).sort(byLevel);
-    const bookList = indexed.filter(function (o) {
+    }));
+    const bookList = sortSpellEntries(indexed.filter(function (o) {
       return o.sp.source === "wizard" && !isPrepared(o.sp);
-    }).sort(byLevel);
+    }));
 
     if (preparedList.length) {
       magicHTML += '<h2 class="srcgroup">Подготовленные заклинания · ' + preparedList.length + "</h2>" +
@@ -2041,7 +2083,7 @@ function castSpellLegacy(i, free, slotLevel) {
         if (P.features.blood && blood) {
           chips.push(["Кровь", resAvail(blood) + "/" + resMax(blood)]);
         }
-        chips.push(["XP", W.xp.toLocaleString("ru-RU")]);
+        if (P.features.xp) chips.push(["XP", W.xp.toLocaleString("ru-RU")]);
       }
       h.innerHTML = chips.map(function (c) {
         return '<span class="hchip"><b>' + c[1] + "</b> " + c[0] + "</span>";
@@ -2271,7 +2313,8 @@ function castSpellLegacy(i, free, slotLevel) {
       pushLog("Спасброски от смерти: успехи " + S.death.succ + ", провалы " + S.death.fail);
       commit();
     } else if (act === "insp") {
-      S.inspiration = !S.inspiration;
+      const delta = int(b.dataset.d, 1);
+      S.inspiration = clamp((S.inspiration || 0) + delta, 0, 99);
       commit();
     } else if (act === "cond") {
       const c = b.dataset.cond;
@@ -2703,7 +2746,8 @@ function castSpellLegacy(i, free, slotLevel) {
     const items = payload.wallet && Array.isArray(payload.wallet.items) ? payload.wallet.items.length : 0;
     const xp = Number(payload.xp) || 0;
     return sheetData.meta.name + " · " + level + " уровень · " +
-      xp.toLocaleString("ru-RU") + " XP · предметов: " + items;
+      (P.features.xp ? xp.toLocaleString("ru-RU") + " XP · " : "") +
+      "предметов: " + items;
   }
   function applySharedPayload(payload) {
     if (payload.wallet && window.WalletApp) window.WalletApp.setState(payload.wallet);

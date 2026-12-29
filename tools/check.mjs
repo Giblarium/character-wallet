@@ -65,6 +65,7 @@ check("наборы фич не смешаны",
   !merrick.features.dragon && !merrick.features.lk && !merrick.features.preparedSpells &&
   !elanor.features.psionics && !argentos.features.psionics && !elanor.features.editableAbilities && !argentos.features.editableAbilities);
 check("Меррик: вкладка «Псионика»", merrick.ui.featureTab.id === "psionics" && merrick.ui.featureTab.label === "Псионика");
+check("опыт отключён только у Аргентоса", argentos.features.xp === false && elanor.features.xp === true && merrick.features.xp === true);
 check("лимит настроек: Аргентос 3", argentos.attunementLimit === 3);
 check("лимит настроек: Эланор 5", elanor.attunementLimit === 5);
 check("лимит настроек: Меррик 3", merrick.attunementLimit === 3);
@@ -132,6 +133,7 @@ const scripts = [
   ["tools/checks/check-levels.mjs", true],
   ["tools/checks/check-sheet-data-merrick.mjs", true],
   ["tools/checks/check-merrick.mjs", true],
+  ["tools/checks/check-ui.mjs", true],
   ["tools/checks/check-sheet-data-argentos.mjs", fs.existsSync(path.join(root, "..", "..", "phb2014", "campaigns", "chronicles", "character", "character.json"))],
   ["tools/checks/check-sheet-data-elanor.mjs", fs.existsSync(path.join(root, "..", "..", "phb2024", "characters", "tiefling-wizard-bladesinger-lvl4.json"))]
 ];

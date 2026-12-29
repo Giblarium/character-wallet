@@ -149,7 +149,7 @@
       conditions: [],
       concentration: "",
       exhaustion: 0,
-      inspiration: false,
+      inspiration: 0,
       notes: "",
       log: [],
       diceMod: "0",
@@ -186,6 +186,12 @@
       });
   }
 
+  function normalizeInspiration(v) {
+    if (typeof v === "boolean") return v ? 1 : 0;
+    if (v == null || v === "") return 0;
+    return clamp(int(v, 0), 0, 99);
+  }
+
   function normalizeSheet(raw) {
     const d = defSheetState();
     raw = raw && typeof raw === "object" ? raw : {};
@@ -205,7 +211,7 @@
         : [],
       concentration: typeof raw.concentration === "string" ? raw.concentration : "",
       exhaustion: clamp(int(raw.exhaustion, 0), 0, 6),
-      inspiration: !!raw.inspiration,
+      inspiration: normalizeInspiration(raw.inspiration),
       notes: typeof raw.notes === "string" ? raw.notes : "",
       log: Array.isArray(raw.log) ? raw.log.slice(0, 40) : [],
       diceMod: raw.diceMod != null ? String(raw.diceMod) : "0",
@@ -508,6 +514,7 @@
   function renderXp() {
     const el = document.getElementById("sheetXp");
     if (!el) return;
+    if (!P.features.xp) { el.innerHTML = ""; return; }
     const level = D.meta.level;
     const earnedLevel = xpLevelOf(W.xp);
     const next = xpNextThreshold(level);
@@ -1109,11 +1116,15 @@
             (P.features.blood ? " На уровнях параллельного класса кость — Волшебника (к6)." : "")) + "</div>" +
       "</div>" +
 
-      (P.features.deathSaves
+      (P.features.deathSaves && S.hp.current <= 0
         ? '<div class="card">' +
-            '<div class="reshead"><b>Спасброски от смерти</b><span class="muted">успехи / провалы</span></div>' +
-            '<div class="deathrow"><span>Успехи</span>' + pipsHTML(3 - S.death.succ, 3, "death", 'data-kind="succ"') + "</div>" +
-            '<div class="deathrow"><span>Провалы</span>' + pipsHTML(3 - S.death.fail, 3, "death", 'data-kind="fail"') + "</div>" +
+            '<div class="reshead"><b>Спасброски от смерти</b><span class="muted">провалы / успехи</span></div>' +
+            '<div class="deathrow">' +
+              '<div class="deathside"><span class="deathlabel">Провалы</span>' +
+                pipsHTML(3 - S.death.fail, 3, "death", 'data-kind="fail"') + "</div>" +
+              '<div class="deathside"><span class="deathlabel">Успехи</span>' +
+                pipsHTML(3 - S.death.succ, 3, "death", 'data-kind="succ"') + "</div>" +
+            "</div>" +
           "</div>"
         : "") +
 
@@ -1123,8 +1134,11 @@
         '<div class="btnrow">' +
           '<button class="btn small" data-act="exh" data-d="-1">Истощение −1</button>' +
           '<button class="btn small" data-act="exh" data-d="1">Истощение +1</button>' +
-          '<button class="btn small' + (S.inspiration ? " primary" : "") + '" data-act="insp">' +
-            (S.inspiration ? "Вдохновение есть" : "Вдохновения нет") + "</button>" +
+        "</div>" +
+        '<div class="inline insprow"><span>Вдохновение</span>' +
+          '<button class="btn small" data-act="insp" data-d="-1"' + (S.inspiration ? "" : " disabled") + '>−1</button>' +
+          '<b class="inspval">' + S.inspiration + "</b>" +
+          '<button class="btn small" data-act="insp" data-d="1">+1</button>' +
         "</div>" +
         (P.features.blood
           ? '<div class="btnrow">' +
@@ -1401,6 +1415,15 @@
   /* Заклинания, на спасброски от которых действует «Взгляд хищника» (хоумбру 5 ур.). */
   const GAZE_SPELLS = ["Приказ", "Очарование личности", "Очарование монстра"];
 
+  /* Общий порядок показа заклинаний: сначала заговоры (круг 0), затем по кругам;
+     внутри круга сохраняется исходный порядок данных. Используется и современным
+     рендером, и legacy-рендером Аргентоса. */
+  function sortSpellEntries(entries) {
+    return entries.slice().sort(function (a, b) {
+      return (Number(a.sp.level) || 0) - (Number(b.sp.level) || 0) || a.i - b.i;
+    });
+  }
+
   function renderMagic() {
     if (P.features.legacyMagic) { renderMagicLegacy(); return; }
     const top = document.getElementById("magicTop");
@@ -1534,15 +1557,12 @@
     }
 
     const indexed = allSpells().map(function (sp, i) { return { sp: sp, i: i }; });
-    const byLevel = function (a, b) {
-      return (Number(a.sp.level) || 0) - (Number(b.sp.level) || 0) || a.i - b.i;
-    };
-    const preparedList = indexed.filter(function (o) {
+    const preparedList = sortSpellEntries(indexed.filter(function (o) {
       return o.sp.source !== "wizard" || isPrepared(o.sp);
-    }).sort(byLevel);
-    const bookList = indexed.filter(function (o) {
+    }));
+    const bookList = sortSpellEntries(indexed.filter(function (o) {
       return o.sp.source === "wizard" && !isPrepared(o.sp);
-    }).sort(byLevel);
+    }));
 
     if (preparedList.length) {
       magicHTML += '<h2 class="srcgroup">Подготовленные заклинания · ' + preparedList.length + "</h2>" +
@@ -1581,7 +1601,7 @@
         if (P.features.blood && blood) {
           chips.push(["Кровь", resAvail(blood) + "/" + resMax(blood)]);
         }
-        chips.push(["XP", W.xp.toLocaleString("ru-RU")]);
+        if (P.features.xp) chips.push(["XP", W.xp.toLocaleString("ru-RU")]);
       }
       h.innerHTML = chips.map(function (c) {
         return '<span class="hchip"><b>' + c[1] + "</b> " + c[0] + "</span>";
@@ -1811,7 +1831,8 @@
       pushLog("Спасброски от смерти: успехи " + S.death.succ + ", провалы " + S.death.fail);
       commit();
     } else if (act === "insp") {
-      S.inspiration = !S.inspiration;
+      const delta = int(b.dataset.d, 1);
+      S.inspiration = clamp((S.inspiration || 0) + delta, 0, 99);
       commit();
     } else if (act === "cond") {
       const c = b.dataset.cond;
@@ -2243,7 +2264,8 @@
     const items = payload.wallet && Array.isArray(payload.wallet.items) ? payload.wallet.items.length : 0;
     const xp = Number(payload.xp) || 0;
     return sheetData.meta.name + " · " + level + " уровень · " +
-      xp.toLocaleString("ru-RU") + " XP · предметов: " + items;
+      (P.features.xp ? xp.toLocaleString("ru-RU") + " XP · " : "") +
+      "предметов: " + items;
   }
   function applySharedPayload(payload) {
     if (payload.wallet && window.WalletApp) window.WalletApp.setState(payload.wallet);

@@ -1,5 +1,14 @@
 /* Фича профиля «Аргентос»: магия редакции 2014 (один источник, заговоры и дары). */
 
+function legacyCantripList() {
+  if (Array.isArray(D.spells.cantrips) && D.spells.cantrips.length) return D.spells.cantrips;
+  return D.spells.cantrip ? [D.spells.cantrip] : [];
+}
+
+function legacyCantripAt(i) {
+  return legacyCantripList()[-i - 1] || null;
+}
+
 function renderMagicLegacy() {
   const top = document.getElementById("magicTop");
   if (!top) return;
@@ -29,9 +38,11 @@ function renderMagicLegacy() {
       (avail ? "" : " disabled") + ">Ячейка " + lvl + " · " + avail + "/" + slot.max + "</button>";
   };
 
-  document.getElementById("magicList").innerHTML = D.spells.list.map(function (sp, i) {
+  const spellCard = function (sp, i, kind) {
     const buttons = [];
-    if (sp.level === 0) {
+    if (kind === "cantrip") {
+      buttons.push('<button class="btn small" data-act="cast" data-i="' + i + '">Сотворить</button>');
+    } else if (sp.level === 0) {
       buttons.push('<button class="btn small" data-act="cast" data-i="' + i + '">Сотворить</button>');
     } else {
       buttons.push(slotBtn(i, sp.level));
@@ -47,7 +58,7 @@ function renderMagicLegacy() {
     return '<div class="card spell">' +
       '<div class="spellhead"><b>' + esc(sp.name) + '</b><span class="tag">' +
         (sp.level === 0 ? "заговор" : sp.level + " круг") + "</span></div>" +
-      '<div class="tags">' + sp.tags.map(function (t) {
+      '<div class="tags">' + (sp.tags || []).map(function (t) {
         return '<span class="chip">' + esc(t) + "</span>";
       }).join("") + "</div>" +
       '<div class="hint"' + (/зм/.test(sp.components || "") ? ' style="color:var(--gold)"' : "") +
@@ -55,30 +66,41 @@ function renderMagicLegacy() {
       '<div class="spelltext">' + esc(sp.text) + "</div>" +
       '<div class="btnrow">' + buttons.join("") + "</div>" +
     "</div>";
-  }).join("");
+  };
+
+  const cantrips = legacyCantripList();
+  let magicHTML = "";
+  if (cantrips.length) {
+    magicHTML += '<h2 class="srcgroup">Заговоры · ' + cantrips.length + "</h2>" +
+      cantrips.map(function (c, ci) { return spellCard(c, -1 - ci, "cantrip"); }).join("");
+  }
+
+  /* Уровневые заклинания — по кругам; заклинания черт с бесплатным кастом
+     остаются в общем порядке своего круга. */
+  const entries = sortSpellEntries(D.spells.list.map(function (sp, i) {
+    return { sp: sp, i: i };
+  }).filter(function (o) { return Number(o.sp.level) > 0; }));
+  if (entries.length) {
+    magicHTML += '<h2 class="srcgroup">Заклинания · ' + entries.length + "</h2>" +
+      entries.map(function (o) { return spellCard(o.sp, o.i, "leveled"); }).join("");
+  }
+  document.getElementById("magicList").innerHTML = magicHTML ||
+    '<div class="hint">Заклинаний нет.</div>';
 
   const gift = function (id) {
     const r = resById(id);
+    if (!r) return "";
     return '<div class="reshead" style="margin-top:8px"><b>' + esc(r.name) + '</b><span class="muted">' +
       resAvail(r) + "/" + resMax(r) + "</span></div>" +
       pipsHTML(S.res[r.id] || 0, resMax(r), "res", 'data-id="' + r.id + '"') +
       '<div class="hint">' + esc(r.hint) + "</div>";
   };
-  const c = D.spells.cantrip;
   document.getElementById("magicExtra").innerHTML =
-    '<div class="card spell">' +
-      '<div class="spellhead"><b>' + esc(c.name) + '</b><span class="tag">заговор</span></div>' +
-      '<div class="hint"' + (/зм/.test(c.components || "") ? ' style="color:var(--gold)"' : "") +
-        '>Компоненты: ' + esc(c.components || "—") + "</div>" +
-      '<div class="spelltext">' + esc(c.text) + "</div>" +
-      (c.link ? '<div class="btnrow"><a class="btn small push" href="' + esc(c.link) +
-        '" target="_blank" rel="noopener">dnd.su ↗</a></div>' : "") +
-    "</div>" +
     '<div class="card"><b>Дары следопыта</b>' + gift("speakAnimals") + gift("beastSense") + "</div>";
 }
 
 function castSpellLegacy(i, free, slotLevel) {
-  const sp = D.spells.list[i];
+  const sp = i < 0 ? legacyCantripAt(i) : D.spells.list[i];
   if (!sp) return;
   if (free) {
     const r = resById(sp.free || "featHeal");

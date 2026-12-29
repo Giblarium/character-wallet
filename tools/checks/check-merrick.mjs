@@ -93,6 +93,7 @@ function makeApp(store) {
     ["str", "dex", "con", "int", "wis", "cha"].every((k) => store.abilityScores[k] === 10));
   check("стартовые ХП: 18/18", state.hp.max === 18 && state.hp.current === 18);
   check("в шапке нет чипа «Кровь»", !/Кровь/.test(app.els.hStats.innerHTML), app.els.hStats.innerHTML);
+  check("в шапке есть XP", /XP/.test(app.els.hStats.innerHTML), app.els.hStats.innerHTML);
   check("в быстрых карточках нет крови и чужих источников магии",
     !/Кровь|Волшебник|Вентру/.test(app.els.sheetQuick.innerHTML), app.els.sheetQuick.innerHTML);
   check("в быстрых карточках есть общие показатели",
@@ -316,6 +317,36 @@ function makeApp(store) {
   app.click({ act: "restLong" });
   check("длинный отдых не сбрасывает характеристики",
     app.API.getAbilityScore("dex") === 16 && app.API.getAbilityScore("con") === 14);
+}
+
+/* 5. Вдохновение: несколько штук, счётчик, миграция булева значения. */
+{
+  const store = {};
+  const app = makeApp(store);
+  check("вдохновение по умолчанию 0", app.API.getState().inspiration === 0);
+  app.click({ act: "insp", d: "1" });
+  app.click({ act: "insp", d: "1" });
+  check("можно накопить несколько вдохновений",
+    app.API.getState().inspiration === 2 && /class="inspval">2</.test(app.els.combatMain.innerHTML),
+    app.els.combatMain.innerHTML);
+  const reload = makeApp(store);
+  check("несколько вдохновений сохраняются после перезагрузки",
+    reload.API.getState().inspiration === 2);
+  app.click({ act: "insp", d: "-1" });
+  check("вдохновение уменьшается на 1", app.API.getState().inspiration === 1);
+  app.click({ act: "insp", d: "-1" });
+  app.click({ act: "insp", d: "-1" });
+  check("вдохновение не уходит ниже 0", app.API.getState().inspiration === 0);
+
+  const raw = JSON.parse(store[profile.sheetKey]);
+  const rawTrue = JSON.parse(JSON.stringify(raw));
+  rawTrue.sheets["3"].inspiration = true;
+  const appTrue = makeApp({ [profile.sheetKey]: JSON.stringify(rawTrue) });
+  check("старое inspiration=true превращается в 1", appTrue.API.getState().inspiration === 1);
+  const rawFalse = JSON.parse(JSON.stringify(raw));
+  rawFalse.sheets["3"].inspiration = false;
+  const appFalse = makeApp({ [profile.sheetKey]: JSON.stringify(rawFalse) });
+  check("старое inspiration=false превращается в 0", appFalse.API.getState().inspiration === 0);
 }
 
 console.log(cases.join("\n"));
