@@ -77,7 +77,7 @@ for (const p of ["argentos", "elanor", "merrick"]) {
   check("Аргентос: флаг xp выключен", argentosProfile.features.xp === false);
   check("Аргентос: блок опыта пуст", app.els.sheetXp.innerHTML === "", app.els.sheetXp.innerHTML);
   check("Аргентос: в шапке нет XP", !/XP/.test(app.els.hStats.innerHTML), app.els.hStats.innerHTML);
-  check("Аргентос: заголовок даров без заговоров", argentosProfile.ui.magicExtraHeading === "Дары следопыта");
+  check("Аргентос: заголовок памятки без даров", argentosProfile.ui.magicExtraHeading === "Памятка");
 
   const combat = () => app.els.combatMain.innerHTML;
   check("спасброски от смерти скрыты при ХП > 0", !/Спасброски от смерти/.test(combat()));
@@ -104,13 +104,13 @@ for (const p of ["argentos", "elanor", "merrick"]) {
   check("спасброски от смерти скрываются при лечении", !/Спасброски от смерти/.test(combat()));
 
   const magic = app.els.magicList.innerHTML;
-  const order = ["Чудотворство", "Туманное облако", "Лечение ран", "Поглощение стихий", "Малое восстановление"];
+  const order = ["Чудотворство", "Туманное облако", "Лечение ран", "Поглощение стихий", "Разговор с животными", "Малое восстановление", "Животные чувства"];
   const positions = order.map((name) => magic.indexOf(name));
   check("Аргентос: все заклинания в основном списке", positions.every((p) => p >= 0), positions.join(","));
   check("Аргентос: сначала заговоры, потом уровневые",
     positions.every((p, i) => i === 0 || p > positions[i - 1]) &&
-    magic.indexOf("Заговоры · 1") >= 0 && magic.indexOf("Заклинания · 4") >= 0 &&
-    magic.indexOf("Заговоры · 1") < magic.indexOf("Заклинания · 4"),
+    magic.indexOf("Заговоры · 1") >= 0 && magic.indexOf("Заклинания · 6") >= 0 &&
+    magic.indexOf("Заговоры · 1") < magic.indexOf("Заклинания · 6"),
     positions.join(","));
   check("Аргентос: заговор с кнопкой «Сотворить»",
     /data-act="cast" data-i="-1">Сотворить/.test(magic));
@@ -118,10 +118,18 @@ for (const p of ["argentos", "elanor", "merrick"]) {
     /data-act="castFree" data-i="1"/.test(magic) &&
     magic.indexOf("Лечение ран") > magic.indexOf("Туманное облако") &&
     magic.indexOf("Лечение ран") < magic.indexOf("Поглощение стихий"));
-  check("Аргентос: заговор убран из блока даров",
+  check("Аргентос: дары перенесены в основной список",
     app.els.magicExtra.innerHTML.indexOf("Чудотворство") < 0 &&
-    app.els.magicExtra.innerHTML.indexOf("Дары следопыта") >= 0 &&
-    app.els.magicExtra.innerHTML.indexOf("Разговор с животными") >= 0);
+    app.els.magicExtra.innerHTML.indexOf("Разговор с животными") < 0 &&
+    app.els.magicExtra.innerHTML.indexOf("Животные чувства") < 0 &&
+    app.els.magicExtra.innerHTML.indexOf("Изначальной осведомлённости") >= 0);
+  check("Аргентос: у даров бейдж «всегда подготовлено»",
+    (magic.match(/всегда подготовлено/g) || []).length === 2);
+  check("Аргентос: дары без слотовых кнопок, только бесплатное использование",
+    /data-act="castFree" data-i="4"/.test(magic) &&
+    /data-act="castFree" data-i="5"/.test(magic) &&
+    !/data-act="cast" data-i="4" data-slot=/.test(magic) &&
+    !/data-act="cast" data-i="5" data-slot=/.test(magic));
 
   app.click({ act: "cast", i: "-1" });
   check("Аргентос: заговор сотворяется", /Заговор: Чудотворство/.test(app.API.getState().log[0].text),
@@ -130,6 +138,22 @@ for (const p of ["argentos", "elanor", "merrick"]) {
   check("Аргентос: бесплатное Лечение ран расходует ресурс",
     app.API.getState().res.featHeal === 1 && /Бесплатно: Лечение ран/.test(app.API.getState().log[0].text),
     app.API.getState().log[0].text);
+  app.click({ act: "castFree", i: "4" });
+  check("Аргентос: Разговор с животными применяется бесплатно один раз",
+    app.API.getState().res.speakAnimals === 1 &&
+    /Бесплатно: Разговор с животными/.test(app.API.getState().log[0].text),
+    app.API.getState().log[0].text);
+  app.click({ act: "castFree", i: "4" });
+  check("Аргентос: повторное применение Разговора с животными запрещено",
+    app.API.getState().res.speakAnimals === 1);
+  app.click({ act: "castFree", i: "5" });
+  check("Аргентос: Животные чувства применяются бесплатно один раз",
+    app.API.getState().res.beastSense === 1 &&
+    /Бесплатно: Животные чувства/.test(app.API.getState().log[0].text),
+    app.API.getState().log[0].text);
+  app.click({ act: "restLong" });
+  check("Аргентос: длинный отдых восстанавливает дары",
+    app.API.getState().res.speakAnimals === 0 && app.API.getState().res.beastSense === 0);
 }
 
 console.log(cases.join("\n"));

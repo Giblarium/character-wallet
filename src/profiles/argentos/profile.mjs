@@ -54,7 +54,7 @@ export default {
     resistanceMode: "simple",
     expertLabel: "Хитрец",
     combineHeroMeta: false,
-    magicExtraHeading: "Дары следопыта",
+    magicExtraHeading: "Памятка",
     countersEmptyHint: "Пока нет счётчиков. Добавь, например «Прочитать книгу».",
     countersPlaceholder: "Название, напр. Прочитать книгу",
     concentrationPlaceholder: "напр. Туманное облако",

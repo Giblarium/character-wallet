@@ -40,29 +40,37 @@ function renderMagicLegacy() {
 
   const spellCard = function (sp, i, kind) {
     const buttons = [];
-    if (kind === "cantrip") {
+    const badges = [];
+    if (sp.alwaysPrepared) badges.push('<span class="badge gold">всегда подготовлено</span>');
+    if (kind === "cantrip" || sp.level === 0) {
       buttons.push('<button class="btn small" data-act="cast" data-i="' + i + '">Сотворить</button>');
-    } else if (sp.level === 0) {
-      buttons.push('<button class="btn small" data-act="cast" data-i="' + i + '">Сотворить</button>');
-    } else {
+    } else if (!sp.freeOnly) {
       buttons.push(slotBtn(i, sp.level));
       if (sp.level === 1) buttons.push(slotBtn(i, 2));
     }
+    let freeHint = "";
     if (sp.free) {
       const fr = resById(sp.free);
       const freeAvail = fr ? resAvail(fr) : 0;
+      const maxFree = fr ? resMax(fr) : 0;
       buttons.push('<button class="btn small" data-act="castFree" data-i="' + i + '"' +
-        (freeAvail ? "" : " disabled") + ">Бесплатно" + (freeAvail ? "" : " · 0") + "</button>");
+        (freeAvail ? "" : " disabled") + ">Бесплатно" +
+        (freeAvail ? " · " + freeAvail + "/" + maxFree : " · 0") + "</button>");
+      if (fr) {
+        freeHint = '<div class="hint">Без ячейки: осталось ' + freeAvail + " из " + maxFree + "</div>";
+      }
     }
     if (sp.link) buttons.push('<a class="btn small push" href="' + esc(sp.link) + '" target="_blank" rel="noopener">dnd.su ↗</a>');
     return '<div class="card spell">' +
       '<div class="spellhead"><b>' + esc(sp.name) + '</b><span class="tag">' +
         (sp.level === 0 ? "заговор" : sp.level + " круг") + "</span></div>" +
+      (badges.length ? '<div class="tags">' + badges.join(" ") + "</div>" : "") +
       '<div class="tags">' + (sp.tags || []).map(function (t) {
         return '<span class="chip">' + esc(t) + "</span>";
       }).join("") + "</div>" +
       '<div class="hint"' + (/зм/.test(sp.components || "") ? ' style="color:var(--gold)"' : "") +
         '>Компоненты: ' + esc(sp.components || "—") + "</div>" +
+      freeHint +
       '<div class="spelltext">' + esc(sp.text) + "</div>" +
       '<div class="btnrow">' + buttons.join("") + "</div>" +
     "</div>";
@@ -87,16 +95,8 @@ function renderMagicLegacy() {
   document.getElementById("magicList").innerHTML = magicHTML ||
     '<div class="hint">Заклинаний нет.</div>';
 
-  const gift = function (id) {
-    const r = resById(id);
-    if (!r) return "";
-    return '<div class="reshead" style="margin-top:8px"><b>' + esc(r.name) + '</b><span class="muted">' +
-      resAvail(r) + "/" + resMax(r) + "</span></div>" +
-      pipsHTML(S.res[r.id] || 0, resMax(r), "res", 'data-id="' + r.id + '"') +
-      '<div class="hint">' + esc(r.hint) + "</div>";
-  };
   document.getElementById("magicExtra").innerHTML =
-    '<div class="card"><b>Дары следопыта</b>' + gift("speakAnimals") + gift("beastSense") + "</div>";
+    '<div class="card"><div class="hint">Заклинания «Изначальной осведомлённости» всегда подготовлены и применяются по одному разу без ячейки; восстановление — после длинного отдыха. Остальные заклинания используют ячейки 1-го и 2-го круга.</div></div>';
 }
 
 function castSpellLegacy(i, free, slotLevel) {
